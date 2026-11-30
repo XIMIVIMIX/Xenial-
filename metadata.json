@@ -1,0 +1,6 @@
+{
+  "name": "Rock 'Em Sock 'Em Robots 3D",
+  "description": "3D retro tabletop boxing game with articulated plastic robots, spring-loaded pop-up heads, spark physics, CPU/2P modes, mobile arcade controls, Web Audio synthesis, and multi-language support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

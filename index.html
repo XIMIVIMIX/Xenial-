@@ -1,0 +1,4566 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <title>Tap Pow</title>
+    <meta name="description" content="3D retro tabletop boxing game with articulated plastic robots, spring-loaded pop-up heads, spark physics, CPU/2P/Online modes, mobile arcade controls, Web Audio synthesis, and multi-language support." />
+    <meta property="og:title" content="Tap Pow" />
+    <meta property="og:description" content="3D retro tabletop boxing game with articulated plastic robots, spring-loaded pop-up heads, spark physics, CPU/2P/Online modes, mobile arcade controls, Web Audio synthesis, and multi-language support." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        --bg-canvas: #0b0e16;
+        --surface-hud: rgba(15, 19, 29, 0.90);
+        --surface-panel: rgba(17, 22, 34, 0.95);
+        --surface-btn: rgba(30, 38, 56, 0.92);
+        --border-subtle: rgba(255, 255, 255, 0.12);
+        --text-main: #f8fafc;
+        --text-muted: #94a3b8;
+        --red-primary: #ef233c;
+        --red-dark: #9f1239;
+        --blue-primary: #2563eb;
+        --blue-dark: #1e3a8a;
+        --yellow-accent: #facc15;
+        --font-display: 'Chakra Petch', system-ui, sans-serif;
+        --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      html, body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-canvas);
+        color: var(--text-main);
+        font-family: var(--font-body);
+        touch-action: none;
+      }
+
+      #canvas-container {
+        position: fixed;
+        inset: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100%;
+      }
+
+      #canvas-container canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* HUD Overlay Layer (no backdrop-filter over WebGL) */
+      .hud-root {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      }
+
+      /* Top Bar */
+      .top-bar {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 48px;
+        padding: 6px 12px;
+        background: var(--surface-hud);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+      }
+
+      .brand-title {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(0.95rem, 2vw, 1.2rem);
+        letter-spacing: 0.04em;
+        color: var(--text-main);
+        white-space: nowrap;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .brand-mark {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        background: linear-gradient(135deg, var(--red-primary) 50%, var(--blue-primary) 50%);
+        flex-shrink: 0;
+      }
+
+      /* Center Scoreboard */
+      .scoreboard {
+        display: flex;
+        align-items: center;
+        gap: clamp(8px, 2vw, 18px);
+        flex: 1;
+        justify-content: center;
+        min-width: 0;
+      }
+
+      .fighter-hud {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .fighter-hud.blue {
+        flex-direction: row-reverse;
+      }
+
+      .fighter-name {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 0.85rem;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+      }
+
+      .fighter-name.red { color: #fb7185; }
+      .fighter-name.blue { color: #60a5fa; }
+
+      .jaw-bar-wrap {
+        width: clamp(54px, 10vw, 118px);
+        height: 10px;
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+        transition: border-color 160ms ease, box-shadow 160ms ease;
+      }
+
+      .jaw-bar-wrap.danger {
+        border-color: rgba(250, 204, 21, 0.78);
+        box-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
+      }
+
+      .jaw-bar-fill {
+        height: 100%;
+        width: 100%;
+        transition: width 120ms ease-out;
+      }
+
+      .jaw-bar-fill.red {
+        background: linear-gradient(90deg, #be123c, #fb7185);
+      }
+
+      .jaw-bar-fill.blue {
+        background: linear-gradient(90deg, #60a5fa, #1d4ed8);
+        margin-left: auto;
+      }
+
+      .round-pips {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+
+      .pip {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        background: transparent;
+      }
+
+      .pip.won-red {
+        background: var(--red-primary);
+        border-color: #fda4af;
+      }
+
+      .pip.won-blue {
+        background: var(--blue-primary);
+        border-color: #93c5fd;
+      }
+
+      .round-center {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--yellow-accent);
+        white-space: nowrap;
+        padding: 2px 8px;
+        border-left: 1px solid var(--border-subtle);
+        border-right: 1px solid var(--border-subtle);
+      }
+
+      /* Top Right Tools */
+      .top-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-shrink: 0;
+      }
+
+      .icon-btn, .lang-select {
+        height: 36px;
+        min-width: 36px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-subtle);
+        background: var(--surface-btn);
+        color: var(--text-main);
+        font-family: var(--font-body);
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        white-space: nowrap;
+        transition: background 140ms ease, transform 120ms ease, border-color 140ms ease;
+      }
+
+      .icon-btn:hover, .lang-select:hover {
+        background: rgba(45, 56, 82, 0.96);
+        border-color: rgba(255, 255, 255, 0.25);
+      }
+
+      .icon-btn:active {
+        transform: scale(0.96);
+      }
+
+      .icon-btn.active {
+        border-color: var(--yellow-accent);
+        color: var(--yellow-accent);
+      }
+
+      .icon-btn svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+
+      .lang-select {
+        padding-right: 8px;
+        max-width: 124px;
+      }
+
+      .btn-label-desktop {
+        display: inline;
+      }
+
+      /* Center Announcements & Post-Round Action Bar */
+      .center-stage-ui {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding-top: clamp(12px, 3vh, 28px);
+        pointer-events: none;
+        position: relative;
+      }
+
+      .callout-banner {
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: clamp(1.75rem, 5vw, 3.25rem);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--yellow-accent);
+        text-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
+        opacity: 0;
+        transform: scale(0.86) translateY(-8px);
+        transition: opacity 180ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+        text-align: center;
+        padding: 4px 16px;
+      }
+
+      .callout-banner.visible {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+
+      .callout-sub {
+        font-family: var(--font-body);
+        font-size: clamp(0.85rem, 2vw, 1.05rem);
+        font-weight: 700;
+        color: #f8fafc;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+        margin-top: 2px;
+        opacity: 0;
+        transition: opacity 180ms ease;
+        text-align: center;
+      }
+
+      .callout-sub.visible {
+        opacity: 1;
+      }
+
+      .post-round-bar {
+        pointer-events: auto;
+        margin-top: 14px;
+        display: none;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        background: var(--surface-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      }
+
+      .post-round-bar.visible {
+        display: flex;
+      }
+
+      /* Menu Overlay */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        background: rgba(7, 9, 15, 0.72);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        pointer-events: auto;
+      }
+
+      .modal-backdrop.hidden {
+        display: none;
+      }
+
+      .menu-card {
+        width: 100%;
+        max-width: 480px;
+        background: var(--surface-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: 18px;
+        padding: 24px;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .menu-header {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .menu-title {
+        font-family: var(--font-display);
+        font-size: clamp(1.45rem, 3.2vw, 1.9rem);
+        font-weight: 700;
+        line-height: 1.1;
+        letter-spacing: 0.03em;
+        text-wrap: balance;
+      }
+
+      .menu-subtitle {
+        font-size: 0.88rem;
+        color: var(--text-muted);
+        line-height: 1.45;
+      }
+
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .field-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .segmented {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
+        background: rgba(8, 11, 18, 0.75);
+        padding: 4px;
+        border-radius: 10px;
+        border: 1px solid var(--border-subtle);
+      }
+
+      .segmented.cols-3 {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .seg-btn {
+        min-height: 40px;
+        padding: 8px 10px;
+        border: none;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--text-muted);
+        font-family: var(--font-body);
+        font-size: 0.85rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 140ms ease, color 140ms ease;
+      }
+
+      .seg-btn.active {
+        background: var(--surface-btn);
+        color: var(--text-main);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+
+      .controls-legend {
+        background: rgba(9, 12, 20, 0.7);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+      }
+
+      .legend-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .legend-keys {
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        color: var(--text-main);
+        white-space: nowrap;
+      }
+
+      .primary-cta {
+        min-height: 48px;
+        padding: 12px 20px;
+        border: none;
+        border-radius: 10px;
+        background: var(--yellow-accent);
+        color: #0b0e16;
+        font-family: var(--font-display);
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: transform 120ms ease, filter 140ms ease;
+      }
+
+      .primary-cta:hover {
+        filter: brightness(1.06);
+      }
+
+      .primary-cta:active {
+        transform: scale(0.98);
+      }
+
+      .secondary-cta {
+        min-height: 44px;
+        padding: 10px 16px;
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        background: var(--surface-btn);
+        color: var(--text-main);
+        font-family: var(--font-body);
+        font-size: 0.88rem;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 140ms ease, transform 120ms ease;
+      }
+
+      .secondary-cta:hover {
+        background: rgba(45, 56, 82, 0.96);
+      }
+
+      .secondary-cta:active {
+        transform: scale(0.98);
+      }
+
+      /* Online Lobby Panel */
+      .online-panel {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .online-panel.visible {
+        display: flex;
+      }
+
+      .inline-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .input-field {
+        flex: 1;
+        min-width: 0;
+        height: 44px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-subtle);
+        background: rgba(8, 11, 18, 0.85);
+        color: var(--text-main);
+        font-family: var(--font-body);
+        font-size: 0.9rem;
+        font-weight: 600;
+        outline: none;
+        transition: border-color 140ms ease;
+      }
+
+      .input-field:focus {
+        border-color: var(--yellow-accent);
+      }
+
+      .input-field.code-input {
+        font-family: var(--font-mono);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        text-align: center;
+        max-width: 150px;
+      }
+
+      .online-meta {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .online-waiting-box {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px 14px;
+        background: rgba(9, 13, 22, 0.85);
+        border: 1px solid rgba(250, 204, 21, 0.35);
+        border-radius: 12px;
+      }
+
+      .online-waiting-box.visible {
+        display: flex;
+      }
+
+      .room-code-display {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        font-size: 1.35rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        color: var(--yellow-accent);
+      }
+
+      .online-error {
+        font-size: 0.82rem;
+        color: #fb7185;
+        min-height: 18px;
+      }
+
+      /* Bottom Controls Area */
+      .bottom-controls-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        pointer-events: none;
+      }
+
+      .desktop-hint-strip {
+        pointer-events: auto;
+        background: var(--surface-hud);
+        border: 1px solid var(--border-subtle);
+        border-radius: 10px;
+        padding: 6px 14px;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        white-space: nowrap;
+      }
+
+      .desktop-hint-strip strong {
+        color: var(--text-main);
+        font-family: var(--font-mono);
+        font-weight: 600;
+      }
+
+      /* Arcade Touch Pads */
+      .arcade-deck {
+        width: 100%;
+        display: none;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        pointer-events: none;
+        padding: 0 4px 4px;
+      }
+
+      .arcade-deck.visible {
+        display: flex;
+      }
+
+      .pad-cluster {
+        pointer-events: auto;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(13, 17, 26, 0.76);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 18px;
+        padding: 10px;
+      }
+
+      .pad-cluster.p1-accent {
+        border-color: rgba(239, 35, 60, 0.35);
+      }
+
+      .pad-cluster.p2-accent {
+        border-color: rgba(37, 99, 235, 0.35);
+      }
+
+      /* Ergonomic Virtual Analog Joystick */
+      .joystick-base {
+        position: relative;
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 45%, rgba(30, 41, 59, 0.94), rgba(10, 14, 23, 0.98) 72%);
+        border: 2px solid rgba(255, 255, 255, 0.16);
+        box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.4);
+        touch-action: none;
+        cursor: grab;
+        flex-shrink: 0;
+      }
+
+      .joystick-base::before {
+        content: '';
+        position: absolute;
+        inset: 14px;
+        border-radius: 50%;
+        border: 1px dashed rgba(255, 255, 255, 0.14);
+        pointer-events: none;
+      }
+
+      .pad-cluster.p1-accent .joystick-base {
+        border-color: rgba(239, 35, 60, 0.45);
+      }
+
+      .pad-cluster.p2-accent .joystick-base {
+        border-color: rgba(37, 99, 235, 0.45);
+      }
+
+      .joystick-base.active {
+        cursor: grabbing;
+      }
+
+      .joystick-knob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 50px;
+        height: 50px;
+        margin: -25px 0 0 -25px;
+        border-radius: 50%;
+        pointer-events: none;
+        border: 2px solid rgba(255, 255, 255, 0.38);
+        box-shadow: 0 5px 12px rgba(0, 0, 0, 0.65), inset 0 3px 6px rgba(255, 255, 255, 0.35);
+        transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .joystick-base.active .joystick-knob {
+        transition: none;
+      }
+
+      .pad-cluster.p1-accent .joystick-knob {
+        background: radial-gradient(circle at 35% 30%, #fda4af, #e11d48 58%, #881337 100%);
+      }
+
+      .pad-cluster.p2-accent .joystick-knob {
+        background: radial-gradient(circle at 35% 30%, #93c5fd, #2563eb 58%, #1e3a8a 100%);
+      }
+
+      /* Single Simple POW! Punch Button */
+      .punch-pair {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .arcade-punch-btn {
+        width: 86px;
+        height: 86px;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 255, 255, 0.32);
+        color: #ffffff;
+        font-family: var(--font-display);
+        font-weight: 700;
+        font-size: 1.2rem;
+        letter-spacing: 0.05em;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        line-height: 1.05;
+        cursor: pointer;
+        touch-action: none;
+        box-shadow: 0 6px 0 rgba(0, 0, 0, 0.55), inset 0 3px 8px rgba(255, 255, 255, 0.32);
+        transition: transform 65ms ease, box-shadow 65ms ease;
+      }
+
+      .arcade-punch-btn.red {
+        background: radial-gradient(circle at 35% 30%, #fb7185, #e11d48 65%, #9f1239 100%);
+      }
+
+      .arcade-punch-btn.blue {
+        background: radial-gradient(circle at 35% 30%, #60a5fa, #2563eb 65%, #1e3a8a 100%);
+      }
+
+      .arcade-punch-btn.pressed, .arcade-punch-btn:active {
+        transform: translateY(4px) scale(0.95);
+        box-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), inset 0 2px 4px rgba(255, 255, 255, 0.22);
+      }
+
+      /* Responsive Rules for Small Phones & Landscape */
+      @media (max-width: 820px) {
+        .btn-label-desktop {
+          display: none;
+        }
+        .fighter-name {
+          display: none;
+        }
+        .top-bar {
+          padding: 5px 8px;
+          gap: 6px;
+        }
+        .desktop-hint-strip {
+          display: none;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .brand-title {
+          font-size: 0.85rem;
+        }
+        .lang-select {
+          max-width: 78px;
+          padding: 0 4px;
+          font-size: 0.74rem;
+        }
+        .icon-btn {
+          padding: 0 7px;
+          min-width: 34px;
+          height: 34px;
+        }
+        .joystick-base {
+          width: 98px;
+          height: 98px;
+        }
+        .joystick-knob {
+          width: 44px;
+          height: 44px;
+          margin: -22px 0 0 -22px;
+        }
+        .arcade-punch-btn {
+          width: 74px;
+          height: 74px;
+          font-size: 1.05rem;
+        }
+        .pad-cluster {
+          padding: 7px;
+          gap: 8px;
+          border-radius: 18px;
+        }
+        .arcade-deck.split-2p .joystick-base {
+          width: 82px;
+          height: 82px;
+        }
+        .arcade-deck.split-2p .joystick-knob {
+          width: 36px;
+          height: 36px;
+          margin: -18px 0 0 -18px;
+        }
+        .arcade-deck.split-2p .arcade-punch-btn {
+          width: 60px;
+          height: 60px;
+          font-size: 0.9rem;
+        }
+        .arcade-deck.split-2p .pad-cluster {
+          flex-direction: column;
+          padding: 6px;
+          gap: 6px;
+        }
+      }
+
+      @media (max-height: 500px) and (orientation: landscape) {
+        .top-bar {
+          min-height: 40px;
+          padding: 4px 10px;
+        }
+        .joystick-base {
+          width: 90px;
+          height: 90px;
+        }
+        .joystick-knob {
+          width: 40px;
+          height: 40px;
+          margin: -20px 0 0 -20px;
+        }
+        .arcade-punch-btn {
+          width: 68px;
+          height: 68px;
+          font-size: 0.95rem;
+        }
+        .menu-card {
+          padding: 16px;
+          gap: 12px;
+          max-height: 92vh;
+          overflow-y: auto;
+        }
+      }
+
+      /* WebGL fallback message */
+      .webgl-fallback {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: var(--bg-canvas);
+        color: var(--text-main);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="canvas-container" aria-label="3D Boxing Ring Viewport"></div>
+    <div id="webgl-fallback" class="webgl-fallback">
+      <div>
+        <h2 style="font-family: var(--font-display); margin-bottom: 8px;">WebGL Unavailable</h2>
+        <p style="color: var(--text-muted);">Please enable hardware acceleration or use a modern browser supporting WebGL2.</p>
+      </div>
+    </div>
+
+    <div class="hud-root">
+      <!-- TOP BAR -->
+      <header class="top-bar">
+        <div class="brand-title">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span id="ui-brand">TAP POW</span>
+        </div>
+
+        <div class="scoreboard" aria-label="Match Scoreboard">
+          <div class="fighter-hud red">
+            <span class="fighter-name red" id="ui-red-label">RED</span>
+            <div class="round-pips" id="red-pips">
+              <span class="pip"></span>
+              <span class="pip"></span>
+            </div>
+            <div class="jaw-bar-wrap" title="Red Jaw Stability">
+              <div class="jaw-bar-fill red" id="red-jaw-bar"></div>
+            </div>
+          </div>
+
+          <div class="round-center" id="ui-round-badge">R1</div>
+
+          <div class="fighter-hud blue">
+            <span class="fighter-name blue" id="ui-blue-label">BLUE</span>
+            <div class="round-pips" id="blue-pips">
+              <span class="pip"></span>
+              <span class="pip"></span>
+            </div>
+            <div class="jaw-bar-wrap" title="Blue Jaw Stability">
+              <div class="jaw-bar-fill blue" id="blue-jaw-bar"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <button type="button" class="icon-btn" id="btn-camera" title="Camera">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            <span class="btn-label-desktop" id="ui-cam-label">Cam</span>
+          </button>
+
+          <button type="button" class="icon-btn" id="btn-touch-toggle" title="Touch Pad">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" x2="10" y1="12" y2="12"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="15" x2="15.01" y1="13" y2="13"/><line x1="18" x2="18.01" y1="11" y2="11"/><rect width="20" height="12" x="2" y="6" rx="2"/></svg>
+          </button>
+
+          <button type="button" class="icon-btn active" id="btn-sfx" title="Sound Effects">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          </button>
+
+          <button type="button" class="icon-btn" id="btn-music" title="Music">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          </button>
+
+          <select id="lang-select" class="lang-select" aria-label="Language"></select>
+
+          <button type="button" class="icon-btn" id="btn-menu" title="Menu">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- CENTER STAGE CALLOUTS -->
+      <div class="center-stage-ui">
+        <div class="callout-banner" id="callout-banner">ROUND 1</div>
+        <div class="callout-sub" id="callout-sub"></div>
+        <div class="post-round-bar" id="post-round-bar">
+          <button type="button" class="primary-cta" id="btn-next-round">NEXT ROUND</button>
+          <button type="button" class="secondary-cta" id="btn-back-menu">MENU</button>
+        </div>
+      </div>
+
+      <!-- BOTTOM CONTROLS -->
+      <div class="bottom-controls-wrap">
+        <div class="desktop-hint-strip" id="desktop-hint-strip"></div>
+
+        <div class="arcade-deck" id="arcade-deck">
+          <!-- Player 1 / Solo Virtual Joystick (+ Inline POW! in 2P Split) -->
+          <div class="pad-cluster p1-accent" id="pad-p1">
+            <div class="joystick-base" id="joy-p1" data-player="0" role="application" aria-label="Player 1 Joystick">
+              <div class="joystick-knob"></div>
+            </div>
+
+            <div class="punch-pair" id="p1-punches-inline" style="display: none;">
+              <button type="button" class="arcade-punch-btn red" data-player="0" data-action="punchAuto">
+                <span>POW!</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Solo Right-Side POW! Punch Button (1P & Online) -->
+          <div class="pad-cluster p1-accent" id="pad-solo-punches">
+            <div class="punch-pair">
+              <button type="button" class="arcade-punch-btn red" data-player="0" data-action="punchAuto">
+                <span>POW!</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Player 2 Cluster (2P Local Mode) -->
+          <div class="pad-cluster p2-accent" id="pad-p2" style="display: none;">
+            <div class="punch-pair">
+              <button type="button" class="arcade-punch-btn blue" data-player="1" data-action="punchAuto">
+                <span>POW!</span>
+              </button>
+            </div>
+            <div class="joystick-base" id="joy-p2" data-player="1" role="application" aria-label="Player 2 Joystick">
+              <div class="joystick-knob"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MAIN MENU / PAUSE MODAL -->
+    <div class="modal-backdrop" id="menu-modal" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <div class="menu-card">
+        <div class="menu-header">
+          <h1 class="menu-title" id="menu-title">Tap Pow</h1>
+          <p class="menu-subtitle" id="menu-subtitle">Land a clean punch directly on your opponent's chin to pop their head off the spring and win the round.</p>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label" id="label-mode">Game Mode</span>
+          <div class="segmented cols-3" id="mode-selector">
+            <button type="button" class="seg-btn active" data-mode="cpu" id="btn-mode-cpu">1P vs CPU</button>
+            <button type="button" class="seg-btn" data-mode="pvp" id="btn-mode-pvp">2P Local</button>
+            <button type="button" class="seg-btn" data-mode="online" id="btn-mode-online">Online</button>
+          </div>
+        </div>
+
+        <div class="field-group" id="difficulty-group">
+          <span class="field-label" id="label-difficulty">CPU Difficulty</span>
+          <div class="segmented cols-3" id="diff-selector">
+            <button type="button" class="seg-btn" data-diff="easy" id="btn-diff-easy">Easy</button>
+            <button type="button" class="seg-btn active" data-diff="medium" id="btn-diff-medium">Medium</button>
+            <button type="button" class="seg-btn" data-diff="hard" id="btn-diff-hard">Hard</button>
+          </div>
+        </div>
+
+        <div class="online-panel" id="online-panel">
+          <div class="online-meta">
+            <label for="online-name" id="label-your-name">Fighter Name</label>
+            <span id="online-lobby-count"></span>
+          </div>
+          <input type="text" id="online-name" class="input-field" maxlength="14" placeholder="Fighter" />
+
+          <div id="online-actions-box" style="display: flex; flex-direction: column; gap: 8px;">
+            <button type="button" class="primary-cta" id="btn-quick-match">QUICK MATCH</button>
+            <div class="inline-row">
+              <button type="button" class="secondary-cta" id="btn-create-room" style="flex: 1;">Create Room</button>
+              <input type="text" id="join-code-input" class="input-field code-input" maxlength="6" placeholder="CODE" aria-label="Room Code" />
+              <button type="button" class="secondary-cta" id="btn-join-room">Join</button>
+            </div>
+          </div>
+
+          <div class="online-waiting-box" id="online-waiting-box">
+            <div class="inline-row" style="justify-content: space-between;">
+              <span id="online-status-text" style="font-size: 0.88rem; font-weight: 600;">Waiting for opponent...</span>
+              <span class="room-code-display" id="display-room-code"></span>
+            </div>
+            <div class="inline-row">
+              <button type="button" class="secondary-cta" id="btn-copy-link" style="flex: 1;">Copy Invite Link</button>
+              <button type="button" class="secondary-cta" id="btn-cancel-online">Cancel</button>
+            </div>
+          </div>
+
+          <div class="online-error" id="online-error"></div>
+        </div>
+
+        <div class="controls-legend" id="controls-legend"></div>
+
+        <div style="display: flex; gap: 10px;" id="offline-cta-row">
+          <button type="button" class="primary-cta" style="flex: 1;" id="btn-start-fight">FIGHT!</button>
+          <button type="button" class="secondary-cta" id="btn-resume-fight" style="display: none;">RESUME</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module">
+      import * as THREE from 'https://esm.sh/three@0.170.0';
+      import { RoomEnvironment } from 'https://esm.sh/three@0.170.0/examples/jsm/environments/RoomEnvironment.js';
+
+      // =========================================================================
+      // 1. MULTILINGUAL I18N DICTIONARY (16 MAJOR WORLD LANGUAGES + AUTO-DETECT)
+      // =========================================================================
+      const LANGUAGES = [
+        { code: 'es', name: 'Español' },
+        { code: 'en', name: 'English' },
+        { code: 'pt', name: 'Português' },
+        { code: 'fr', name: 'Français' },
+        { code: 'de', name: 'Deutsch' },
+        { code: 'it', name: 'Italiano' },
+        { code: 'ja', name: '日本語' },
+        { code: 'ko', name: '한국어' },
+        { code: 'zh', name: '中文' },
+        { code: 'ar', name: 'العربية' },
+        { code: 'hi', name: 'हिन्दी' },
+        { code: 'ru', name: 'Русский' },
+        { code: 'nl', name: 'Nederlands' },
+        { code: 'pl', name: 'Polski' },
+        { code: 'tr', name: 'Türkçe' },
+        { code: 'sv', name: 'Svenska' }
+      ];
+
+      const I18N = {
+        en: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Land a clean punch on your opponent's chin to pop their head on the spring and win the round. Best of 3 rounds.",
+          mode: "Game Mode",
+          modeCpu: "1 Player vs CPU",
+          modePvp: "2 Players Local",
+          difficulty: "CPU Difficulty",
+          easy: "Easy",
+          medium: "Medium",
+          hard: "Hard",
+          fight: "FIGHT!",
+          resume: "Resume",
+          nextRound: "Next Round",
+          rematch: "Rematch",
+          menu: "Menu",
+          red: "RED",
+          blue: "BLUE",
+          cpu: "CPU",
+          round: "ROUND",
+          roundShort: "R",
+          fightCall: "FIGHT!",
+          knockout: "KNOCKOUT!",
+          chinShot: "DIRECT CHIN SHOT!",
+          blocked: "BLOCKED!",
+          redWinsRound: "RED WINS THE ROUND!",
+          blueWinsRound: "BLUE WINS THE ROUND!",
+          redChampion: "RED ROCKER IS CHAMPION!",
+          blueChampion: "BLUE BOMBER IS CHAMPION!",
+          cam: "Cam",
+          leftShort: "LEFT",
+          rightShort: "RIGHT",
+          p1Controls: "Red (P1)",
+          p2Controls: "Blue (P2)",
+          touchHint: "Use on-screen arcade D-Pad and L/R punch buttons",
+          keysP1: "WASD Move/Turn · F / G Punch",
+          keysP2: "Arrows Move/Turn · K / L Punch",
+          hint1p: "<strong>Move/Turn:</strong> WASD &nbsp;·&nbsp; <strong>Punch L/R:</strong> F / G &nbsp;·&nbsp; <strong>Drag:</strong> Orbit",
+          hint2p: "<strong>P1 (Red):</strong> WASD + F/G &nbsp;·&nbsp; <strong>P2 (Blue):</strong> Arrows + K/L"
+        },
+        es: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Conecta un golpe limpio en la barbilla de tu rival para hacer saltar su cabeza con el resorte y ganar el round. Al mejor de 3.",
+          mode: "Modo de Juego",
+          modeCpu: "1 Jugador vs CPU",
+          modePvp: "2 Jugadores Local",
+          difficulty: "Dificultad CPU",
+          easy: "Fácil",
+          medium: "Medio",
+          hard: "Difícil",
+          fight: "¡A PELEAR!",
+          resume: "Continuar",
+          nextRound: "Siguiente Round",
+          rematch: "Revancha",
+          menu: "Menú",
+          red: "ROJO",
+          blue: "AZUL",
+          cpu: "CPU",
+          round: "ROUND",
+          roundShort: "R",
+          fightCall: "¡PELEA!",
+          knockout: "¡NOCAUT!",
+          chinShot: "¡GOLPE EN LA BARBILLA!",
+          blocked: "¡BLOQUEADO!",
+          redWinsRound: "¡ROJO GANA EL ROUND!",
+          blueWinsRound: "¡AZUL GANA EL ROUND!",
+          redChampion: "¡ROBOT ROJO ES CAMPEÓN!",
+          blueChampion: "¡ROBOT AZUL ES CAMPEÓN!",
+          cam: "Cám",
+          leftShort: "IZQ",
+          rightShort: "DER",
+          p1Controls: "Rojo (J1)",
+          p2Controls: "Azul (J2)",
+          touchHint: "Usa la cruceta arcade y los botones IZQ / DER en pantalla",
+          keysP1: "WASD Mover/Girar · F / G Golpear",
+          keysP2: "Flechas Mover/Girar · K / L Golpear",
+          hint1p: "<strong>Mover/Girar:</strong> WASD &nbsp;·&nbsp; <strong>Golpe I/D:</strong> F / G &nbsp;·&nbsp; <strong>Arrastrar:</strong> Cámara",
+          hint2p: "<strong>J1 (Rojo):</strong> WASD + F/G &nbsp;·&nbsp; <strong>J2 (Azul):</strong> Flechas + K/L"
+        },
+        pt: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Acerte um soco limpo no queixo do oponente para fazer a cabeça saltar na mola e vencer o round. Melhor de 3.",
+          mode: "Modo de Jogo",
+          modeCpu: "1 Jogador vs CPU",
+          modePvp: "2 Jogadores Local",
+          difficulty: "Dificuldade CPU",
+          easy: "Fácil",
+          medium: "Médio",
+          hard: "Difícil",
+          fight: "LUTAR!",
+          resume: "Continuar",
+          nextRound: "Próximo Round",
+          rematch: "Revanche",
+          menu: "Menu",
+          red: "VERMELHO",
+          blue: "AZUL",
+          cpu: "CPU",
+          round: "ROUND",
+          roundShort: "R",
+          fightCall: "LUTEM!",
+          knockout: "NOCAUTE!",
+          chinShot: "DIRETO NO QUEIXO!",
+          blocked: "BLOQUEADO!",
+          redWinsRound: "VERMELHO VENCE O ROUND!",
+          blueWinsRound: "AZUL VENCE O ROUND!",
+          redChampion: "ROBÔ VERMELHO CAMPEÃO!",
+          blueChampion: "ROBÔ AZUL CAMPEÃO!",
+          cam: "Câm",
+          leftShort: "ESQ",
+          rightShort: "DIR",
+          p1Controls: "Vermelho (J1)",
+          p2Controls: "Azul (J2)",
+          touchHint: "Use o direcional arcade e os botões ESQ / DIR na tela",
+          keysP1: "WASD Mover/Girar · F / G Soco",
+          keysP2: "Setas Mover/Girar · K / L Soco",
+          hint1p: "<strong>Mover/Girar:</strong> WASD &nbsp;·&nbsp; <strong>Soco E/D:</strong> F / G",
+          hint2p: "<strong>J1 (Verm.):</strong> WASD + F/G &nbsp;·&nbsp; <strong>J2 (Azul):</strong> Setas + K/L"
+        },
+        fr: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Placez un coup net au menton pour éjecter la tête de votre adversaire et remporter le round. Au meilleur des 3.",
+          mode: "Mode de jeu",
+          modeCpu: "1 Joueur vs CPU",
+          modePvp: "2 Joueurs Local",
+          difficulty: "Difficulté CPU",
+          easy: "Facile",
+          medium: "Moyen",
+          hard: "Difficile",
+          fight: "COMBATTRE !",
+          resume: "Reprendre",
+          nextRound: "Round Suivant",
+          rematch: "Revanche",
+          menu: "Menu",
+          red: "ROUGE",
+          blue: "BLEU",
+          cpu: "CPU",
+          round: "ROUND",
+          roundShort: "R",
+          fightCall: "COMBAT !",
+          knockout: "K.O. !",
+          chinShot: "COUP AU MENTON !",
+          blocked: "BLOQUÉ !",
+          redWinsRound: "ROUGE GAGNE LE ROUND !",
+          blueWinsRound: "BLEU GAGNE LE ROUND !",
+          redChampion: "LE ROBOT ROUGE EST CHAMPION !",
+          blueChampion: "LE ROBOT BLEU EST CHAMPION !",
+          cam: "Cam",
+          leftShort: "GAUCHE",
+          rightShort: "DROITE",
+          p1Controls: "Rouge (J1)",
+          p2Controls: "Bleu (J2)",
+          touchHint: "Utilisez la croix arcade et les boutons G / D à l'écran",
+          keysP1: "WASD Bouger/Tourner · F / G Frapper",
+          keysP2: "Flèches Bouger/Tourner · K / L Frapper",
+          hint1p: "<strong>Bouger :</strong> WASD &nbsp;·&nbsp; <strong>Frapper G/D :</strong> F / G",
+          hint2p: "<strong>J1 (Rouge) :</strong> WASD + F/G &nbsp;·&nbsp; <strong>J2 (Bleu) :</strong> Flèches + K/L"
+        },
+        de: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Triff das Kinn deines Gegners sauber, um seinen Kopf per Feder hochschnellen zu lassen. Best of 3 Runden.",
+          mode: "Spielmodus",
+          modeCpu: "1 Spieler vs CPU",
+          modePvp: "2 Spieler Lokal",
+          difficulty: "CPU-Stärke",
+          easy: "Leicht",
+          medium: "Mittel",
+          hard: "Schwer",
+          fight: "KÄMPFEN!",
+          resume: "Weiter",
+          nextRound: "Nächste Runde",
+          rematch: "Revanche",
+          menu: "Menü",
+          red: "ROT",
+          blue: "BLAU",
+          cpu: "CPU",
+          round: "RUNDE",
+          roundShort: "R",
+          fightCall: "KAMPF!",
+          knockout: "K.O.!",
+          chinShot: "KINNTREFFER!",
+          blocked: "GEBLOCKT!",
+          redWinsRound: "ROT GEWINNT DIE RUNDE!",
+          blueWinsRound: "BLAU GEWINNT DIE RUNDE!",
+          redChampion: "ROTER ROBOTER IST CHAMPION!",
+          blueChampion: "BLAUER ROBOTER IST CHAMPION!",
+          cam: "Kam",
+          leftShort: "LINKS",
+          rightShort: "RECHTS",
+          p1Controls: "Rot (S1)",
+          p2Controls: "Blau (S2)",
+          touchHint: "Nutze das Steuerkreuz und die L/R-Schlagknöpfe",
+          keysP1: "WASD Bewegen/Drehen · F / G Schlag",
+          keysP2: "Pfeile Bewegen/Drehen · K / L Schlag",
+          hint1p: "<strong>Bewegen:</strong> WASD &nbsp;·&nbsp; <strong>Schlag L/R:</strong> F / G",
+          hint2p: "<strong>S1 (Rot):</strong> WASD + F/G &nbsp;·&nbsp; <strong>S2 (Blau):</strong> Pfeile + K/L"
+        },
+        it: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Colpisci al mento l'avversario per far scattare la sua testa a molla e vincere il round. Al meglio dei 3.",
+          mode: "Modalità",
+          modeCpu: "1 Giocatore vs CPU",
+          modePvp: "2 Giocatori Locale",
+          difficulty: "Difficoltà CPU",
+          easy: "Facile",
+          medium: "Media",
+          hard: "Difficile",
+          fight: "LOTTA!",
+          resume: "Riprendi",
+          nextRound: "Round Successivo",
+          rematch: "Rivincita",
+          menu: "Menu",
+          red: "ROSSO",
+          blue: "BLU",
+          cpu: "CPU",
+          round: "ROUND",
+          roundShort: "R",
+          fightCall: "VIA!",
+          knockout: "K.O.!",
+          chinShot: "COLPO AL MENTO!",
+          blocked: "PARATO!",
+          redWinsRound: "ROSSO VINCE IL ROUND!",
+          blueWinsRound: "BLU VINCE IL ROUND!",
+          redChampion: "ROBOT ROSSO È CAMPIONE!",
+          blueChampion: "ROBOT BLU È CAMPIONE!",
+          cam: "Cam",
+          leftShort: "SX",
+          rightShort: "DX",
+          p1Controls: "Rosso (G1)",
+          p2Controls: "Blu (G2)",
+          touchHint: "Usa il pad arcade e i pulsanti SX / DX sullo schermo",
+          keysP1: "WASD Muovi/Gira · F / G Pugno",
+          keysP2: "Frecce Muovi/Gira · K / L Pugno",
+          hint1p: "<strong>Muovi/Gira:</strong> WASD &nbsp;·&nbsp; <strong>Pugno SX/DX:</strong> F / G",
+          hint2p: "<strong>G1 (Rosso):</strong> WASD + F/G &nbsp;·&nbsp; <strong>G2 (Blu):</strong> Frecce + K/L"
+        },
+        ja: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "相手のアゴにクリーンヒットを決めてバネで頭を吹き飛ばそう！3ラウンド制。",
+          mode: "ゲームモード",
+          modeCpu: "1人プレイ vs CPU",
+          modePvp: "2人ローカル対戦",
+          difficulty: "CPU強さ",
+          easy: "かんたん",
+          medium: "ふつう",
+          hard: "むずかしい",
+          fight: "ファイト！",
+          resume: "再開",
+          nextRound: "次のラウンド",
+          rematch: "再戦",
+          menu: "メニュー",
+          red: "レッド",
+          blue: "ブルー",
+          cpu: "CPU",
+          round: "ラウンド",
+          roundShort: "R",
+          fightCall: "ファイト！",
+          knockout: "ノックアウト！",
+          chinShot: "アゴへ直撃！",
+          blocked: "ブロック！",
+          redWinsRound: "レッドの勝利！",
+          blueWinsRound: "ブルーの勝利！",
+          redChampion: "レッドがチャンピオン！",
+          blueChampion: "ブルーがチャンピオン！",
+          cam: "視点",
+          leftShort: "左",
+          rightShort: "右",
+          p1Controls: "レッド (1P)",
+          p2Controls: "ブルー (2P)",
+          touchHint: "画面の十字キーと左右パンチボタンで操作",
+          keysP1: "WASD 移動/旋回 · F / G パンチ",
+          keysP2: "矢印キー 移動/旋回 · K / L パンチ",
+          hint1p: "<strong>移動:</strong> WASD &nbsp;·&nbsp; <strong>左/右パンチ:</strong> F / G",
+          hint2p: "<strong>1P (赤):</strong> WASD + F/G &nbsp;·&nbsp; <strong>2P (青):</strong> 矢印 + K/L"
+        },
+        ko: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "상대의 턱에 정확한 펀치를 날려 스프링 머리를 튀어 오르게 하세요! 3판 2선승제.",
+          mode: "게임 모드",
+          modeCpu: "1인용 vs CPU",
+          modePvp: "2인 로컬 대전",
+          difficulty: "CPU 난이도",
+          easy: "쉬움",
+          medium: "보통",
+          hard: "어려움",
+          fight: "파이트!",
+          resume: "계속하기",
+          nextRound: "다음 라운드",
+          rematch: "재대결",
+          menu: "메뉴",
+          red: "레드",
+          blue: "블루",
+          cpu: "CPU",
+          round: "라운드",
+          roundShort: "R",
+          fightCall: "시작!",
+          knockout: "녹아웃!",
+          chinShot: "턱 정타!",
+          blocked: "방어!",
+          redWinsRound: "레드 라운드 승리!",
+          blueWinsRound: "블루 라운드 승리!",
+          redChampion: "레드 챔피언 등극!",
+          blueChampion: "블루 챔피언 등극!",
+          cam: "시점",
+          leftShort: "왼손",
+          rightShort: "오른손",
+          p1Controls: "레드 (1P)",
+          p2Controls: "블루 (2P)",
+          touchHint: "화면의 아케이드 방향키와 왼손/오른손 버튼을 사용하세요",
+          keysP1: "WASD 이동/회전 · F / G 펀치",
+          keysP2: "방향키 이동/회전 · K / L 펀치",
+          hint1p: "<strong>이동/회전:</strong> WASD &nbsp;·&nbsp; <strong>좌/우 펀치:</strong> F / G",
+          hint2p: "<strong>1P (레드):</strong> WASD + F/G &nbsp;·&nbsp; <strong>2P (블루):</strong> 방향키 + K/L"
+        },
+        zh: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "精准重击对手下巴，用弹簧弹出对方机器人头部即可赢下回合！三局两胜制。",
+          mode: "游戏模式",
+          modeCpu: "单人对战 CPU",
+          modePvp: "双人同屏对战",
+          difficulty: "CPU 难度",
+          easy: "简单",
+          medium: "普通",
+          hard: "困难",
+          fight: "开战！",
+          resume: "继续",
+          nextRound: "下一回合",
+          rematch: "再来一局",
+          menu: "菜单",
+          red: "红方",
+          blue: "蓝方",
+          cpu: "CPU",
+          round: "回合",
+          roundShort: "R",
+          fightCall: "开打！",
+          knockout: "击倒！",
+          chinShot: "下巴暴击！",
+          blocked: "格挡！",
+          redWinsRound: "红方赢得本回合！",
+          blueWinsRound: "蓝方赢得本回合！",
+          redChampion: "红方机器人夺冠！",
+          blueChampion: "蓝方机器人夺冠！",
+          cam: "视角",
+          leftShort: "左拳",
+          rightShort: "右拳",
+          p1Controls: "红方 (1P)",
+          p2Controls: "蓝方 (2P)",
+          touchHint: "使用屏幕街机方向键和左右出拳按钮",
+          keysP1: "WASD 移动/转向 · F / G 出拳",
+          keysP2: "方向键 移动/转向 · K / L 出拳",
+          hint1p: "<strong>移动/转向:</strong> WASD &nbsp;·&nbsp; <strong>左/右拳:</strong> F / G",
+          hint2p: "<strong>1P (红):</strong> WASD + F/G &nbsp;·&nbsp; <strong>2P (蓝):</strong> 方向键 + K/L"
+        },
+        ar: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "وجّه لكمة دقيقة إلى ذقن خصمك ليقفز رأسه بالزنبرك وتفوز بالجولة. الأفضل من 3 جولات.",
+          mode: "وضع اللعب",
+          modeCpu: "لاعب ضد الكمبيوتر",
+          modePvp: "لاعبان محلياً",
+          difficulty: "صعوبة الكمبيوتر",
+          easy: "سهل",
+          medium: "متوسط",
+          hard: "صعب",
+          fight: "قاتل!",
+          resume: "استئناف",
+          nextRound: "الجولة التالية",
+          rematch: "إعادة المباراة",
+          menu: "القائمة",
+          red: "الأحمر",
+          blue: "الأزرق",
+          cpu: "كمبيوتر",
+          round: "الجولة",
+          roundShort: "ج",
+          fightCall: "ابدأ!",
+          knockout: "ضربة قاضية!",
+          chinShot: "إصابة مباشرة بالذقن!",
+          blocked: "صد!",
+          redWinsRound: "الأحمر يفوز بالجولة!",
+          blueWinsRound: "الأزرق يفوز بالجولة!",
+          redChampion: "الروبوت الأحمر هو البطل!",
+          blueChampion: "الروبوت الأزرق هو البطل!",
+          cam: "كاميرا",
+          leftShort: "يسار",
+          rightShort: "يمين",
+          p1Controls: "الأحمر (1)",
+          p2Controls: "الأزرق (2)",
+          touchHint: "استخدم لوحة الاتجاهات وأزرار اللكمة على الشاشة",
+          keysP1: "WASD حركة/دوران · F / G لكمة",
+          keysP2: "الأسهم حركة/دوران · K / L لكمة",
+          hint1p: "<strong>تحرك:</strong> WASD &nbsp;·&nbsp; <strong>لكمة:</strong> F / G",
+          hint2p: "<strong>الأحمر:</strong> WASD + F/G &nbsp;·&nbsp; <strong>الأزرق:</strong> الأسهم + K/L"
+        },
+        hi: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "राउंड जीतने के लिए प्रतिद्वंद्वी की ठोड़ी पर सटीक मुक्का मारें ताकि स्प्रिंग से उसका सिर ऊपर उछल जाए!",
+          mode: "गेम मोड",
+          modeCpu: "1 खिलाड़ी बनाम CPU",
+          modePvp: "2 खिलाड़ी लोकल",
+          difficulty: "CPU कठिनाई",
+          easy: "आसान",
+          medium: "मध्यम",
+          hard: "कठिन",
+          fight: "लड़ें!",
+          resume: "जारी रखें",
+          nextRound: "अगला राउंड",
+          rematch: "रीमैच",
+          menu: "मेनू",
+          red: "लाल",
+          blue: "नीला",
+          cpu: "CPU",
+          round: "राउंड",
+          roundShort: "R",
+          fightCall: "लड़ो!",
+          knockout: "नॉकआउट!",
+          chinShot: "ठोड़ी पर सीधा वार!",
+          blocked: "ब्लॉक!",
+          redWinsRound: "लाल रोबोट राउंड जीता!",
+          blueWinsRound: "नीला रोबोट राउंड जीता!",
+          redChampion: "लाल रोबोट चैंपियन है!",
+          blueChampion: "नीला रोबोट चैंपियन है!",
+          cam: "कैम",
+          leftShort: "बायां",
+          rightShort: "दायां",
+          p1Controls: "लाल (P1)",
+          p2Controls: "नीला (P2)",
+          touchHint: "स्क्रीन पर आर्केड पैड और L/R पंच बटन का उपयोग करें",
+          keysP1: "WASD चलें/मुड़ें · F / G पंच",
+          keysP2: "तीर चलें/मुड़ें · K / L पंच",
+          hint1p: "<strong>चलें:</strong> WASD &nbsp;·&nbsp; <strong>पंच L/R:</strong> F / G",
+          hint2p: "<strong>P1 (लाल):</strong> WASD + F/G &nbsp;·&nbsp; <strong>P2 (नीला):</strong> तीर + K/L"
+        },
+        ru: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Нанесите точный удар в подбородок соперника, чтобы его голова отскочила на пружине! До 2 побед.",
+          mode: "Режим игры",
+          modeCpu: "1 Игрок против CPU",
+          modePvp: "2 Игрока локально",
+          difficulty: "Сложность CPU",
+          easy: "Легко",
+          medium: "Средне",
+          hard: "Сложно",
+          fight: "В БОЙ!",
+          resume: "Продолжить",
+          nextRound: "След. раунд",
+          rematch: "Реванш",
+          menu: "Меню",
+          red: "КРАСНЫЙ",
+          blue: "СИНИЙ",
+          cpu: "CPU",
+          round: "РАУНД",
+          roundShort: "Р",
+          fightCall: "БОЙ!",
+          knockout: "НОКАУТ!",
+          chinShot: "ПРЯМО В ЧЕЛЮСТЬ!",
+          blocked: "БЛОК!",
+          redWinsRound: "КРАСНЫЙ ВЫИГРАЛ РАУНД!",
+          blueWinsRound: "СИНИЙ ВЫИГРАЛ РАУНД!",
+          redChampion: "КРАСНЫЙ РОБОТ — ЧЕМПИОН!",
+          blueChampion: "СИНИЙ РОБОТ — ЧЕМПИОН!",
+          cam: "Кам",
+          leftShort: "ЛЕВ",
+          rightShort: "ПРАВ",
+          p1Controls: "Красный (И1)",
+          p2Controls: "Синий (И2)",
+          touchHint: "Используйте крестовину и кнопки удара на экране",
+          keysP1: "WASD Движение · F / G Удар",
+          keysP2: "Стрелки Движение · K / L Удар",
+          hint1p: "<strong>Движение:</strong> WASD &nbsp;·&nbsp; <strong>Удар Л/П:</strong> F / G",
+          hint2p: "<strong>И1 (Красн.):</strong> WASD + F/G &nbsp;·&nbsp; <strong>И2 (Синий):</strong> Стрелки + K/L"
+        },
+        nl: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Raak de kin van je tegenstander vol om het hoofd omhoog te laten springen. Best of 3 rondes.",
+          mode: "Spelmodus",
+          modeCpu: "1 Speler vs CPU",
+          modePvp: "2 Spelers Lokaal",
+          difficulty: "CPU Niveau",
+          easy: "Makkelijk",
+          medium: "Normaal",
+          hard: "Moeilijk",
+          fight: "VECHT!",
+          resume: "Hervatten",
+          nextRound: "Volgende Ronde",
+          rematch: "Opnieuw",
+          menu: "Menu",
+          red: "ROOD",
+          blue: "BLAUW",
+          cpu: "CPU",
+          round: "RONDE",
+          roundShort: "R",
+          fightCall: "VECHT!",
+          knockout: "KNOCK-OUT!",
+          chinShot: "OP DE KIN!",
+          blocked: "GEBLOKT!",
+          redWinsRound: "ROOD WINT DE RONDE!",
+          blueWinsRound: "BLAUW WINT DE RONDE!",
+          redChampion: "RODE ROBOT IS KAMPIOEN!",
+          blueChampion: "BLAUWE ROBOT IS KAMPIOEN!",
+          cam: "Cam",
+          leftShort: "LINKS",
+          rightShort: "RECHTS",
+          p1Controls: "Rood (S1)",
+          p2Controls: "Blauw (S2)",
+          touchHint: "Gebruik het arcade-pad en de L/R stootknoppen",
+          keysP1: "WASD Bewegen · F / G Stoot",
+          keysP2: "Pijlen Bewegen · K / L Stoot",
+          hint1p: "<strong>Bewegen:</strong> WASD &nbsp;·&nbsp; <strong>Stoot L/R:</strong> F / G",
+          hint2p: "<strong>S1 (Rood):</strong> WASD + F/G &nbsp;·&nbsp; <strong>S2 (Blauw):</strong> Pijlen + K/L"
+        },
+        pl: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Traf czysto w podbródek rywala, by jego głowa wyskoczyła na sprężynie! Do 2 wygranych rund.",
+          mode: "Tryb gry",
+          modeCpu: "1 Gracz vs CPU",
+          modePvp: "2 Graczy Lokalnie",
+          difficulty: "Poziom CPU",
+          easy: "Łatwy",
+          medium: "Średni",
+          hard: "Trudny",
+          fight: "WALCZ!",
+          resume: "Wznów",
+          nextRound: "Następna Runda",
+          rematch: "Rewanż",
+          menu: "Menu",
+          red: "CZERWONY",
+          blue: "NIEBIESKI",
+          cpu: "CPU",
+          round: "RUNDA",
+          roundShort: "R",
+          fightCall: "WALKA!",
+          knockout: "NOKAUT!",
+          chinShot: "CIOS W SZCZĘKĘ!",
+          blocked: "BLOK!",
+          redWinsRound: "CZERWONY WYGRYWA RUNDĘ!",
+          blueWinsRound: "NIEBIESKI WYGRYWA RUNDĘ!",
+          redChampion: "CZERWONY ROBOT MISTRZEM!",
+          blueChampion: "NIEBIESKI ROBOT MISTRZEM!",
+          cam: "Kam",
+          leftShort: "LEWY",
+          rightShort: "PRAWY",
+          p1Controls: "Czerwony (G1)",
+          p2Controls: "Niebieski (G2)",
+          touchHint: "Użyj krzyżaka i przycisków L/P na ekranie",
+          keysP1: "WASD Ruch/Obrót · F / G Cios",
+          keysP2: "Strzałki Ruch/Obrót · K / L Cios",
+          hint1p: "<strong>Ruch:</strong> WASD &nbsp;·&nbsp; <strong>Cios L/P:</strong> F / G",
+          hint2p: "<strong>G1:</strong> WASD + F/G &nbsp;·&nbsp; <strong>G2:</strong> Strzałki + K/L"
+        },
+        tr: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Rakibinin çenesine temiz bir yumruk indirerek kafasını yaydan fırlat ve raundu kazan! 3 raundluk maç.",
+          mode: "Oyun Modu",
+          modeCpu: "1 Oyuncu vs CPU",
+          modePvp: "2 Oyuncu Yerel",
+          difficulty: "CPU Zorluğu",
+          easy: "Kolay",
+          medium: "Orta",
+          hard: "Zor",
+          fight: "DÖVÜŞ!",
+          resume: "Devam Et",
+          nextRound: "Sonraki Raund",
+          rematch: "Rövanş",
+          menu: "Menü",
+          red: "KIRMIZI",
+          blue: "MAVİ",
+          cpu: "CPU",
+          round: "RAUND",
+          roundShort: "R",
+          fightCall: "BAŞLA!",
+          knockout: "NAKAVT!",
+          chinShot: "TAM ÇENEYE!",
+          blocked: "BLOK!",
+          redWinsRound: "KIRMIZI RAUNDU KAZANDI!",
+          blueWinsRound: "MAVİ RAUNDU KAZANDI!",
+          redChampion: "KIRMIZI ROBOT ŞAMPİYON!",
+          blueChampion: "MAVİ ROBOT ŞAMPİYON!",
+          cam: "Kam",
+          leftShort: "SOL",
+          rightShort: "SAĞ",
+          p1Controls: "Kırmızı (O1)",
+          p2Controls: "Mavi (O2)",
+          touchHint: "Ekrandaki arcade yön tuşlarını ve SOL/SAĞ yumruklarını kullan",
+          keysP1: "WASD Hareket/Dönüş · F / G Yumruk",
+          keysP2: "Oklar Hareket/Dönüş · K / L Yumruk",
+          hint1p: "<strong>Hareket:</strong> WASD &nbsp;·&nbsp; <strong>Yumruk:</strong> F / G",
+          hint2p: "<strong>O1 (Kırmızı):</strong> WASD + F/G &nbsp;·&nbsp; <strong>O2 (Mavi):</strong> Oklar + K/L"
+        },
+        sv: {
+          brand: "TAP POW",
+          title: "Tap Pow",
+          subtitle: "Träffa motståndarens haka rent så att huvudet flyger upp på fjädern! Bäst av 3 ronder.",
+          mode: "Spelläge",
+          modeCpu: "1 Spelare vs CPU",
+          modePvp: "2 Spelare Lokalt",
+          difficulty: "CPU-nivå",
+          easy: "Lätt",
+          medium: "Medel",
+          hard: "Svår",
+          fight: "KÄMPA!",
+          resume: "Fortsätt",
+          nextRound: "Nästa Rond",
+          rematch: "Returmatch",
+          menu: "Meny",
+          red: "RÖD",
+          blue: "BLÅ",
+          cpu: "CPU",
+          round: "ROND",
+          roundShort: "R",
+          fightCall: "KÖR!",
+          knockout: "KNOCKOUT!",
+          chinShot: "RAKT PÅ HAKAN!",
+          blocked: "BLOCKAD!",
+          redWinsRound: "RÖD VINNER RONDEN!",
+          blueWinsRound: "BLÅ VINNER RONDEN!",
+          redChampion: "RÖD ROBOT ÄR MÄSTARE!",
+          blueChampion: "BLÅ ROBOT ÄR MÄSTARE!",
+          cam: "Kam",
+          leftShort: "VÄN",
+          rightShort: "HÖG",
+          p1Controls: "Röd (S1)",
+          p2Controls: "Blå (S2)",
+          touchHint: "Använd styrkorset och V/H-knapparna på skärmen",
+          keysP1: "WASD Rör/Vrid · F / G Slag",
+          keysP2: "Pilar Rör/Vrid · K / L Slag",
+          hint1p: "<strong>Rör/Vrid:</strong> WASD &nbsp;·&nbsp; <strong>Slag V/H:</strong> F / G",
+          hint2p: "<strong>S1 (Röd):</strong> WASD + F/G &nbsp;·&nbsp; <strong>S2 (Blå):</strong> Pilar + K/L"
+        }
+      };
+
+      const ONLINE_I18N = {
+        en: {
+          modeOnline: "Online PvP", yourName: "Fighter Name", quickMatch: "QUICK MATCH", createRoom: "Create Room",
+          joinRoom: "Join", copyLink: "Copy Invite Link", copied: "Link Copied!", cancel: "Cancel",
+          searchingMatch: "Searching for opponent...", waitingOpponent: "Waiting for opponent...",
+          onlineCount: "online", opponentLeft: "Opponent disconnected", rematchWaiting: "Waiting for opponent...",
+          roomNotFound: "Room not found", roomFull: "Room is full", invalidCode: "Enter a valid room code",
+          onlineControls: "Online Fighter", keysOnline: "WASD or Arrows · F/G or K/L",
+          hintOnline: "<strong>Move/Turn:</strong> WASD / Arrows &nbsp;·&nbsp; <strong>Punch L/R:</strong> F/G or K/L"
+        },
+        es: {
+          modeOnline: "Online PvP", yourName: "Tu Nombre", quickMatch: "PARTIDA RÁPIDA", createRoom: "Crear Sala",
+          joinRoom: "Unirse", copyLink: "Copiar Enlace", copied: "¡Copiado!", cancel: "Cancelar",
+          searchingMatch: "Buscando rival...", waitingOpponent: "Esperando rival...",
+          onlineCount: "en línea", opponentLeft: "El rival se desconectó", rematchWaiting: "Esperando al rival...",
+          roomNotFound: "Sala no encontrada", roomFull: "La sala está llena", invalidCode: "Ingresa un código válido",
+          onlineControls: "Luchador Online", keysOnline: "WASD o Flechas · F/G o K/L",
+          hintOnline: "<strong>Mover/Girar:</strong> WASD / Flechas &nbsp;·&nbsp; <strong>Golpear:</strong> F/G o K/L"
+        },
+        pt: {
+          modeOnline: "Online PvP", yourName: "Seu Nome", quickMatch: "PARTIDA RÁPIDA", createRoom: "Criar Sala",
+          joinRoom: "Entrar", copyLink: "Copiar Link", copied: "Copiado!", cancel: "Cancelar",
+          searchingMatch: "Procurando oponente...", waitingOpponent: "Aguardando oponente...",
+          onlineCount: "online", opponentLeft: "Oponente desconectou", rematchWaiting: "Aguardando oponente...",
+          roomNotFound: "Sala não encontrada", roomFull: "Sala cheia", invalidCode: "Código inválido",
+          onlineControls: "Lutador Online", keysOnline: "WASD ou Setas · F/G ou K/L",
+          hintOnline: "<strong>Mover/Girar:</strong> WASD / Setas &nbsp;·&nbsp; <strong>Soco:</strong> F/G ou K/L"
+        },
+        fr: {
+          modeOnline: "En ligne", yourName: "Votre Pseudo", quickMatch: "MATCH RAPIDE", createRoom: "Créer Salon",
+          joinRoom: "Rejoindre", copyLink: "Copier le lien", copied: "Copié !", cancel: "Annuler",
+          searchingMatch: "Recherche d'un adversaire...", waitingOpponent: "En attente d'un adversaire...",
+          onlineCount: "en ligne", opponentLeft: "Adversaire déconnecté", rematchWaiting: "En attente de l'adversaire...",
+          roomNotFound: "Salon introuvable", roomFull: "Salon plein", invalidCode: "Code invalide",
+          onlineControls: "Combat En ligne", keysOnline: "WASD ou Flèches · F/G ou K/L",
+          hintOnline: "<strong>Bouger :</strong> WASD / Flèches &nbsp;·&nbsp; <strong>Frapper :</strong> F/G ou K/L"
+        },
+        de: {
+          modeOnline: "Online PvP", yourName: "Dein Name", quickMatch: "SCHNELLES SPIEL", createRoom: "Raum erstellen",
+          joinRoom: "Beitreten", copyLink: "Einladungslink kopieren", copied: "Kopiert!", cancel: "Abbrechen",
+          searchingMatch: "Suche Gegner...", waitingOpponent: "Warte auf Gegner...",
+          onlineCount: "online", opponentLeft: "Gegner getrennt", rematchWaiting: "Warte auf Gegner...",
+          roomNotFound: "Raum nicht gefunden", roomFull: "Raum ist voll", invalidCode: "Ungültiger Code",
+          onlineControls: "Online-Kämpfer", keysOnline: "WASD / Pfeile · F/G / K/L",
+          hintOnline: "<strong>Bewegen:</strong> WASD / Pfeile &nbsp;·&nbsp; <strong>Schlag:</strong> F/G oder K/L"
+        },
+        it: {
+          modeOnline: "Online PvP", yourName: "Il tuo Nome", quickMatch: "PARTITA RAPIDA", createRoom: "Crea Stanza",
+          joinRoom: "Entra", copyLink: "Copia Link", copied: "Copiato!", cancel: "Annulla",
+          searchingMatch: "Ricerca avversario...", waitingOpponent: "In attesa dell'avversario...",
+          onlineCount: "online", opponentLeft: "Avversario disconnesso", rematchWaiting: "In attesa dell'avversario...",
+          roomNotFound: "Stanza non trovata", roomFull: "Stanza piena", invalidCode: "Codice non valido",
+          onlineControls: "Lottatore Online", keysOnline: "WASD o Frecce · F/G o K/L",
+          hintOnline: "<strong>Muovi:</strong> WASD / Frecce &nbsp;·&nbsp; <strong>Pugno:</strong> F/G o K/L"
+        },
+        ja: {
+          modeOnline: "オンライン対戦", yourName: "プレイヤー名", quickMatch: "クイックマッチ", createRoom: "ルーム作成",
+          joinRoom: "参加", copyLink: "招待リンクをコピー", copied: "コピー完了", cancel: "キャンセル",
+          searchingMatch: "対戦相手を検索中...", waitingOpponent: "対戦相手を待機中...",
+          onlineCount: "人オンライン", opponentLeft: "対戦相手が切断しました", rematchWaiting: "相手の承認待ち...",
+          roomNotFound: "ルームが見つかりません", roomFull: "ルームが満員です", invalidCode: "無効なコード",
+          onlineControls: "オンライン操作", keysOnline: "WASD / 矢印 · F/G / K/L",
+          hintOnline: "<strong>移動:</strong> WASD / 矢印 &nbsp;·&nbsp; <strong>パンチ:</strong> F/G または K/L"
+        },
+        ko: {
+          modeOnline: "온라인 대전", yourName: "플레이어 이름", quickMatch: "빠른 대전", createRoom: "방 만들기",
+          joinRoom: "참가", copyLink: "초대 링크 복사", copied: "복사됨!", cancel: "취소",
+          searchingMatch: "상대를 찾는 중...", waitingOpponent: "상대를 기다리는 중...",
+          onlineCount: "명 온라인", opponentLeft: "상대방 연결이 끊어졌습니다", rematchWaiting: "상대 수락 대기 중...",
+          roomNotFound: "방을 찾을 수 없습니다", roomFull: "방이 가득 찼습니다", invalidCode: "유효한 코드를 입력하세요",
+          onlineControls: "온라인 조작", keysOnline: "WASD / 방향키 · F/G / K/L",
+          hintOnline: "<strong>이동:</strong> WASD / 방향키 &nbsp;·&nbsp; <strong>펀치:</strong> F/G 또는 K/L"
+        },
+        zh: {
+          modeOnline: "在线对战", yourName: "玩家昵称", quickMatch: "快速匹配", createRoom: "创建房间",
+          joinRoom: "加入", copyLink: "复制邀请链接", copied: "已复制！", cancel: "取消",
+          searchingMatch: "正在匹配对手...", waitingOpponent: "等待对手加入...",
+          onlineCount: "人在线", opponentLeft: "对手已断开连接", rematchWaiting: "等待对手确认...",
+          roomNotFound: "未找到房间", roomFull: "房间已满", invalidCode: "请输入有效的房间码",
+          onlineControls: "在线操控", keysOnline: "WASD / 方向键 · F/G / K/L",
+          hintOnline: "<strong>移动:</strong> WASD / 方向键 &nbsp;·&nbsp; <strong>出拳:</strong> F/G 或 K/L"
+        },
+        ar: {
+          modeOnline: "لعب أونلاين", yourName: "اسم اللاعب", quickMatch: "مباراة سريعة", createRoom: "إنشاء غرفة",
+          joinRoom: "انضمام", copyLink: "نسخ رابط الدعوة", copied: "تم النسخ!", cancel: "إلغاء",
+          searchingMatch: "جارٍ البحث عن خصم...", waitingOpponent: "بانتظار الخصم...",
+          onlineCount: "متصل", opponentLeft: "انقطع اتصال الخصم", rematchWaiting: "بانتظار الخصم...",
+          roomNotFound: "الغرفة غير موجودة", roomFull: "الغرفة ممتلئة", invalidCode: "أدخل رمزاً صحيحاً",
+          onlineControls: "التحكم أونلاين", keysOnline: "WASD أو الأسهم · F/G أو K/L",
+          hintOnline: "<strong>تحرك:</strong> WASD / الأسهم &nbsp;·&nbsp; <strong>لكمة:</strong> F/G أو K/L"
+        },
+        hi: {
+          modeOnline: "ऑनलाइन PvP", yourName: "आपका नाम", quickMatch: "त्वरित मैच", createRoom: "रूम बनाएं",
+          joinRoom: "जुड़ें", copyLink: "आमंत्रण लिंक कॉपी करें", copied: "कॉपी हुआ!", cancel: "रद्द करें",
+          searchingMatch: "प्रतिद्वंद्वी खोज रहे हैं...", waitingOpponent: "प्रतिद्वंद्वी की प्रतीक्षा...",
+          onlineCount: "ऑनलाइन", opponentLeft: "प्रतिद्वंद्वी डिस्कनेक्ट हो गया", rematchWaiting: "प्रतिद्वंद्वी की प्रतीक्षा...",
+          roomNotFound: "रूम नहीं मिला", roomFull: "रूम भरा हुआ है", invalidCode: "मान्य कोड दर्ज करें",
+          onlineControls: "ऑनलाइन नियंत्रण", keysOnline: "WASD / तीर · F/G / K/L",
+          hintOnline: "<strong>चलें:</strong> WASD / तीर &nbsp;·&nbsp; <strong>पंच:</strong> F/G या K/L"
+        },
+        ru: {
+          modeOnline: "Онлайн PvP", yourName: "Ваше имя", quickMatch: "БЫСТРЫЙ БОЙ", createRoom: "Создать комнату",
+          joinRoom: "Войти", copyLink: "Копировать ссылку", copied: "Скопировано!", cancel: "Отмена",
+          searchingMatch: "Поиск соперника...", waitingOpponent: "Ожидание соперника...",
+          onlineCount: "в сети", opponentLeft: "Соперник отключился", rematchWaiting: "Ждём соперника...",
+          roomNotFound: "Комната не найдена", roomFull: "Комната заполнена", invalidCode: "Введите верный код",
+          onlineControls: "Онлайн-управление", keysOnline: "WASD / Стрелки · F/G / K/L",
+          hintOnline: "<strong>Движение:</strong> WASD / Стрелки &nbsp;·&nbsp; <strong>Удар:</strong> F/G или K/L"
+        },
+        nl: {
+          modeOnline: "Online PvP", yourName: "Jouw Naam", quickMatch: "SNEL SPELEN", createRoom: "Kamer maken",
+          joinRoom: "Deelnemen", copyLink: "Kopieer uitnodiging", copied: "Gekopieerd!", cancel: "Annuleren",
+          searchingMatch: "Tegenstander zoeken...", waitingOpponent: "Wachten op tegenstander...",
+          onlineCount: "online", opponentLeft: "Tegenstander verbroken", rematchWaiting: "Wachten op tegenstander...",
+          roomNotFound: "Kamer niet gevonden", roomFull: "Kamer is vol", invalidCode: "Ongeldige code",
+          onlineControls: "Online Besturing", keysOnline: "WASD / Pijlen · F/G / K/L",
+          hintOnline: "<strong>Bewegen:</strong> WASD / Pijlen &nbsp;·&nbsp; <strong>Stoot:</strong> F/G of K/L"
+        },
+        pl: {
+          modeOnline: "Online PvP", yourName: "Twoja Nazwa", quickMatch: "SZYBKI MECZ", createRoom: "Utwórz pokój",
+          joinRoom: "Dołącz", copyLink: "Kopiuj link", copied: "Skopiowano!", cancel: "Anuluj",
+          searchingMatch: "Szukanie przeciwnika...", waitingOpponent: "Oczekiwanie na rywala...",
+          onlineCount: "online", opponentLeft: "Przeciwnik rozłączył się", rematchWaiting: "Czekanie na rywala...",
+          roomNotFound: "Nie znaleziono pokoju", roomFull: "Pokój jest pełny", invalidCode: "Wpisz poprawny kod",
+          onlineControls: "Sterowanie Online", keysOnline: "WASD / Strzałki · F/G / K/L",
+          hintOnline: "<strong>Ruch:</strong> WASD / Strzałki &nbsp;·&nbsp; <strong>Cios:</strong> F/G lub K/L"
+        },
+        tr: {
+          modeOnline: "Çevrimiçi PvP", yourName: "Oyuncu Adı", quickMatch: "HIZLI MAÇ", createRoom: "Oda Kur",
+          joinRoom: "Katıl", copyLink: "Davet Bağlantısını Kopyala", copied: "Kopyalandı!", cancel: "İptal",
+          searchingMatch: "Rakip aranıyor...", waitingOpponent: "Rakip bekleniyor...",
+          onlineCount: "çevrimiçi", opponentLeft: "Rakip ayrıldı", rematchWaiting: "Rakip bekleniyor...",
+          roomNotFound: "Oda bulunamadı", roomFull: "Oda dolu", invalidCode: "Geçerli bir kod girin",
+          onlineControls: "Çevrimiçi Kontroller", keysOnline: "WASD / Oklar · F/G / K/L",
+          hintOnline: "<strong>Hareket:</strong> WASD / Oklar &nbsp;·&nbsp; <strong>Yumruk:</strong> F/G veya K/L"
+        },
+        sv: {
+          modeOnline: "Online PvP", yourName: "Ditt Namn", quickMatch: "SNABBMATCH", createRoom: "Skapa rum",
+          joinRoom: "Gå med", copyLink: "Kopiera länk", copied: "Kopierad!", cancel: "Avbryt",
+          searchingMatch: "Söker motståndare...", waitingOpponent: "Väntar på motståndare...",
+          onlineCount: "online", opponentLeft: "Motståndaren kopplade från", rematchWaiting: "Väntar på motståndare...",
+          roomNotFound: "Rummet hittades inte", roomFull: "Rummet är fullt", invalidCode: "Ange giltig rumskod",
+          onlineControls: "Onlinekontroller", keysOnline: "Joystick / WASD · POW! / Space",
+          hintOnline: "<strong>Rör dig:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Slag:</strong> POW! / Space"
+        }
+      };
+
+      const SIMPLE_CONTROL_I18N = {
+        en: {
+          touchHint: "Drag the joystick to move · Tap POW! to punch",
+          keysP1: "Joystick or WASD · POW! / Space",
+          keysP2: "Joystick or Arrows · POW! / Enter",
+          hint1p: "<strong>Move:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Punch:</strong> POW! / Space",
+          hint2p: "<strong>P1:</strong> Joystick / WASD + Space &nbsp;·&nbsp; <strong>P2:</strong> Joystick / Arrows + Enter",
+          keysOnline: "Joystick / WASD / Arrows · POW! / Space",
+          hintOnline: "<strong>Move:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Punch:</strong> POW! / Space"
+        },
+        es: {
+          touchHint: "Mueve el joystick · Toca POW! para golpear",
+          keysP1: "Joystick o WASD · POW! / Espacio",
+          keysP2: "Joystick o Flechas · POW! / Enter",
+          hint1p: "<strong>Mover:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Golpear:</strong> POW! / Espacio",
+          hint2p: "<strong>J1:</strong> Joystick / WASD + Espacio &nbsp;·&nbsp; <strong>J2:</strong> Joystick / Flechas + Enter",
+          keysOnline: "Joystick / WASD / Flechas · POW! / Espacio",
+          hintOnline: "<strong>Mover:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Golpear:</strong> POW! / Espacio"
+        },
+        pt: {
+          touchHint: "Arraste o joystick · Toque POW! para socar",
+          keysP1: "Joystick ou WASD · POW! / Espaço",
+          keysP2: "Joystick ou Setas · POW! / Enter",
+          hint1p: "<strong>Mover:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Socar:</strong> POW! / Espaço",
+          hint2p: "<strong>J1:</strong> Joystick / WASD + Espaço &nbsp;·&nbsp; <strong>J2:</strong> Joystick / Setas + Enter",
+          keysOnline: "Joystick / WASD / Setas · POW! / Espaço",
+          hintOnline: "<strong>Mover:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Socar:</strong> POW! / Espaço"
+        },
+        fr: {
+          touchHint: "Déplacez le joystick · Appuyez sur POW! pour frapper",
+          keysP1: "Joystick ou WASD · POW! / Espace",
+          keysP2: "Joystick ou Flèches · POW! / Entrée",
+          hint1p: "<strong>Bouger :</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Frapper :</strong> POW! / Espace",
+          hint2p: "<strong>J1 :</strong> Joystick / WASD + Espace &nbsp;·&nbsp; <strong>J2 :</strong> Joystick / Flèches + Entrée",
+          keysOnline: "Joystick / WASD / Flèches · POW! / Espace",
+          hintOnline: "<strong>Bouger :</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Frapper :</strong> POW! / Espace"
+        },
+        de: {
+          touchHint: "Joystick ziehen zum Bewegen · POW! tippen zum Schlagen",
+          keysP1: "Joystick oder WASD · POW! / Leertaste",
+          keysP2: "Joystick oder Pfeile · POW! / Enter",
+          hint1p: "<strong>Bewegen:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Schlag:</strong> POW! / Leertaste",
+          hint2p: "<strong>S1:</strong> Joystick / WASD + Leertaste &nbsp;·&nbsp; <strong>S2:</strong> Joystick / Pfeile + Enter",
+          keysOnline: "Joystick / WASD / Pfeile · POW! / Leertaste",
+          hintOnline: "<strong>Bewegen:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Schlag:</strong> POW! / Leertaste"
+        },
+        it: {
+          touchHint: "Muovi il joystick · Tocca POW! per colpire",
+          keysP1: "Joystick o WASD · POW! / Spazio",
+          keysP2: "Joystick o Frecce · POW! / Invio",
+          hint1p: "<strong>Muovi:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Pugno:</strong> POW! / Spazio",
+          hint2p: "<strong>G1:</strong> Joystick / WASD + Spazio &nbsp;·&nbsp; <strong>G2:</strong> Joystick / Frecce + Invio",
+          keysOnline: "Joystick / WASD / Frecce · POW! / Spazio",
+          hintOnline: "<strong>Muovi:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>Pugno:</strong> POW! / Spazio"
+        },
+        ja: {
+          touchHint: "ジョイスティックで移動・POW!でパンチ",
+          keysP1: "ジョイスティック / WASD · POW! / Space",
+          keysP2: "ジョイスティック / 矢印 · POW! / Enter",
+          hint1p: "<strong>移動:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>パンチ:</strong> POW! / Space",
+          hint2p: "<strong>1P:</strong> WASD + Space &nbsp;·&nbsp; <strong>2P:</strong> 矢印 + Enter",
+          keysOnline: "ジョイスティック / WASD · POW! / Space",
+          hintOnline: "<strong>移動:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>パンチ:</strong> POW! / Space"
+        },
+        ko: {
+          touchHint: "조이스틱으로 이동 · POW! 탭하여 펀치",
+          keysP1: "조이스틱 / WASD · POW! / Space",
+          keysP2: "조이스틱 / 방향키 · POW! / Enter",
+          hint1p: "<strong>이동:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>펀치:</strong> POW! / Space",
+          hint2p: "<strong>1P:</strong> WASD + Space &nbsp;·&nbsp; <strong>2P:</strong> 방향키 + Enter",
+          keysOnline: "조이스틱 / WASD · POW! / Space",
+          hintOnline: "<strong>이동:</strong> Joystick / WASD &nbsp;·&nbsp; <strong>펀치:</strong> POW! / Space"
+        },
+        zh: {
+          touchHint: "拖动摇杆移动 · 点击 POW! 出拳",
+          keysP1: "摇杆 / WASD · POW! / 空格",
+          keysP2: "摇杆 / 方向键 · POW! / 回车",
+          hint1p: "<strong>移动:</strong> 摇杆 / WASD &nbsp;·&nbsp; <strong>出拳:</strong> POW! / 空格",
+          hint2p: "<strong>1P:</strong> WASD + 空格 &nbsp;·&nbsp; <strong>2P:</strong> 方向键 + 回车",
+          keysOnline: "摇杆 / WASD · POW! / 空格",
+          hintOnline: "<strong>移动:</strong> 摇杆 / WASD &nbsp;·&nbsp; <strong>出拳:</strong> POW! / 空格"
+        }
+      };
+
+      Object.keys(I18N).forEach((k) => {
+        if (ONLINE_I18N[k]) Object.assign(I18N[k], ONLINE_I18N[k]);
+        if (SIMPLE_CONTROL_I18N[k]) Object.assign(I18N[k], SIMPLE_CONTROL_I18N[k]);
+      });
+
+      function detectLanguage() {
+        const list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+        for (const raw of list) {
+          const base = String(raw).toLowerCase().split('-')[0];
+          if (I18N[base]) return base;
+        }
+        return 'en';
+      }
+
+      let currentLang = detectLanguage();
+      function t(key) {
+        return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+      }
+
+      // =========================================================================
+      // 2. WEB AUDIO API PROCEDURAL SYNTHESIZER (ZERO EXTERNAL AUDIO FILES)
+      // =========================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.masterOut = null;
+          this.musicFilter = null;
+          this.sfxEnabled = true;
+          this.musicEnabled = false;
+          this.musicTimer = null;
+          this.musicStep = 0;
+          this.noiseBuffer = null;
+        }
+
+        ensureContext() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            this.ctx = new AudioCtx();
+            const comp = this.ctx.createDynamicsCompressor();
+            comp.threshold.value = -14;
+            comp.knee.value = 18;
+            comp.ratio.value = 6;
+            comp.attack.value = 0.004;
+            comp.release.value = 0.12;
+            comp.connect(this.ctx.destination);
+            this.masterOut = comp;
+
+            const lp = this.ctx.createBiquadFilter();
+            lp.type = 'lowpass';
+            lp.frequency.value = 480;
+            lp.connect(this.masterOut);
+            this.musicFilter = lp;
+
+            this.noiseBuffer = this._createNoiseBuffer();
+          }
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        _createNoiseBuffer() {
+          const ctx = this.ctx;
+          const length = ctx.sampleRate * 1.2;
+          const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          return buffer;
+        }
+
+        playBell(strikes = 2) {
+          if (!this.sfxEnabled) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const partials = [784, 1175, 1865, 2480, 3120];
+          for (let s = 0; s < strikes; s++) {
+            const start = ctx.currentTime + s * 0.22;
+            partials.forEach((freq, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+              osc.frequency.setValueAtTime(freq, start);
+              const amp = 0.14 / (idx + 1);
+              gain.gain.setValueAtTime(0.0001, start);
+              gain.gain.exponentialRampToValueAtTime(amp, start + 0.008);
+              gain.gain.exponentialRampToValueAtTime(0.0001, start + 1.15);
+              osc.connect(gain).connect(this.masterOut);
+              osc.start(start);
+              osc.stop(start + 1.2);
+            });
+          }
+        }
+
+        playWhoosh(pitch = 1.0) {
+          if (!this.sfxEnabled) return;
+          const ctx = this.ensureContext();
+          if (!ctx || !this.noiseBuffer) return;
+          const now = ctx.currentTime;
+          const src = ctx.createBufferSource();
+          src.buffer = this.noiseBuffer;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(420 * pitch, now);
+          filter.frequency.exponentialRampToValueAtTime(1400 * pitch, now + 0.11);
+          filter.Q.value = 1.6;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.12, now + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          src.connect(filter).connect(gain).connect(this.masterOut);
+          src.start(now);
+          src.stop(now + 0.15);
+        }
+
+        playImpact(type = 'body') {
+          if (!this.sfxEnabled) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          // Low plastic/glove thud
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type === 'block' ? 'triangle' : 'sine';
+          const baseFreq = type === 'chin' ? 240 : type === 'block' ? 320 : 155;
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.13);
+          gain.gain.setValueAtTime(type === 'chin' ? 0.36 : 0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+          osc.connect(gain).connect(this.masterOut);
+          osc.start(now);
+          osc.stop(now + 0.16);
+
+          // Hollow ABS plastic clack
+          if (this.noiseBuffer) {
+            const src = ctx.createBufferSource();
+            src.buffer = this.noiseBuffer;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(type === 'block' ? 2400 : 1350, now);
+            bp.Q.value = 3.2;
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(type === 'block' ? 0.18 : 0.26, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+            src.connect(bp).connect(nGain).connect(this.masterOut);
+            src.start(now);
+            src.stop(now + 0.08);
+          }
+        }
+
+        playHeadPop() {
+          if (!this.sfxEnabled) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          // 1. Sharp mechanical latch POP
+          const popOsc = ctx.createOscillator();
+          const popGain = ctx.createGain();
+          popOsc.type = 'sine';
+          popOsc.frequency.setValueAtTime(280, now);
+          popOsc.frequency.exponentialRampToValueAtTime(920, now + 0.055);
+          popGain.gain.setValueAtTime(0.42, now);
+          popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          popOsc.connect(popGain).connect(this.masterOut);
+          popOsc.start(now);
+          popOsc.stop(now + 0.1);
+
+          // 2. Coiled spring BOIOIOING!
+          const springOsc = ctx.createOscillator();
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          const spGain = ctx.createGain();
+
+          springOsc.type = 'sawtooth';
+          springOsc.frequency.setValueAtTime(190, now + 0.03);
+          springOsc.frequency.exponentialRampToValueAtTime(520, now + 0.22);
+          springOsc.frequency.exponentialRampToValueAtTime(240, now + 0.72);
+
+          lfo.frequency.setValueAtTime(22, now + 0.03);
+          lfoGain.gain.setValueAtTime(48, now + 0.03);
+          lfo.connect(lfoGain).connect(springOsc.frequency);
+
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.setValueAtTime(1800, now);
+
+          spGain.gain.setValueAtTime(0.001, now);
+          spGain.gain.linearRampToValueAtTime(0.22, now + 0.05);
+          spGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+
+          springOsc.connect(lp).connect(spGain).connect(this.masterOut);
+          springOsc.start(now + 0.03);
+          lfo.start(now + 0.03);
+          springOsc.stop(now + 0.8);
+          lfo.stop(now + 0.8);
+
+          // 3. Arena crowd cheer burst
+          if (this.noiseBuffer) {
+            const crowd = ctx.createBufferSource();
+            crowd.buffer = this.noiseBuffer;
+            const bp = ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(850, now + 0.1);
+            bp.Q.value = 0.7;
+            const cGain = ctx.createGain();
+            cGain.gain.setValueAtTime(0.001, now + 0.08);
+            cGain.gain.linearRampToValueAtTime(0.14, now + 0.26);
+            cGain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+            crowd.connect(bp).connect(cGain).connect(this.masterOut);
+            crowd.start(now + 0.08);
+            crowd.stop(now + 1.18);
+          }
+        }
+
+        playStep() {
+          if (!this.sfxEnabled) return;
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(65, now + 0.025);
+          gain.gain.setValueAtTime(0.025, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+          osc.connect(gain).connect(this.masterOut);
+          osc.start(now);
+          osc.stop(now + 0.035);
+        }
+
+        toggleMusic(forceState) {
+          this.musicEnabled = typeof forceState === 'boolean' ? forceState : !this.musicEnabled;
+          if (this.musicEnabled) {
+            this.ensureContext();
+            this._startMusicLoop();
+          } else {
+            this._stopMusicLoop();
+          }
+          return this.musicEnabled;
+        }
+
+        _startMusicLoop() {
+          if (this.musicTimer) return;
+          const bassLine = [110, 110, 130.81, 146.83, 110, 110, 164.81, 146.83];
+          const leadLine = [440, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25];
+          const tickMs = 185;
+          this.musicTimer = window.setInterval(() => {
+            if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+            const step = this.musicStep % bassLine.length;
+
+            // Retro arcade bass pulse (reuses shared lowpass filter)
+            const bassOsc = this.ctx.createOscillator();
+            const bassGain = this.ctx.createGain();
+            bassOsc.type = 'sawtooth';
+            bassOsc.frequency.setValueAtTime(bassLine[step], now);
+            bassGain.gain.setValueAtTime(0.045, now);
+            bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            bassOsc.connect(bassGain).connect(this.musicFilter || this.masterOut);
+            bassOsc.start(now);
+            bassOsc.stop(now + 0.17);
+
+            // Retro organ stab
+            const leadFreq = leadLine[step];
+            if (leadFreq > 0 && (this.musicStep % 16 < 8 || step % 2 === 0)) {
+              const leadOsc = this.ctx.createOscillator();
+              const leadGain = this.ctx.createGain();
+              leadOsc.type = 'square';
+              leadOsc.frequency.setValueAtTime(leadFreq, now);
+              leadGain.gain.setValueAtTime(0.018, now);
+              leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+              leadOsc.connect(leadGain).connect(this.masterOut);
+              leadOsc.start(now);
+              leadOsc.stop(now + 0.15);
+            }
+            this.musicStep++;
+          }, tickMs);
+        }
+
+        _stopMusicLoop() {
+          if (this.musicTimer) {
+            clearInterval(this.musicTimer);
+            this.musicTimer = null;
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      // =========================================================================
+      // 3. THREE.JS RENDERER, SOFTWARE-WEBGL GUARD & STUDIO LIGHTING
+      // =========================================================================
+      const isSoftwareGl = (() => {
+        try {
+          const probe = document.createElement('canvas');
+          const gl = probe.getContext('webgl2') || probe.getContext('webgl');
+          if (!gl) return true;
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
+          const gpu = String(gl.getParameter(param) || '');
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+          return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+        } catch {
+          return true;
+        }
+      })();
+
+      const container = document.getElementById('canvas-container');
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          antialias: !isSoftwareGl,
+          powerPreference: 'high-performance'
+        });
+      } catch {
+        document.getElementById('webgl-fallback').style.display = 'flex';
+        throw new Error('WebGL initialization failed');
+      }
+
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = !isSoftwareGl;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+
+      renderer.domElement.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+      });
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b0e16);
+      scene.fog = new THREE.FogExp2(0x0b0e16, 0.032);
+
+      // Mandatory Studio Environment Reflection Map
+      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmremGenerator.dispose();
+
+      // Camera
+      const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 5.8, 9.6);
+
+      // Studio 3-Point Lighting Rig (<= 3 shadow casters)
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e2230, 0.95);
+      scene.add(hemiLight);
+
+      const isCompactViewport = window.innerWidth <= 820 || window.matchMedia('(pointer: coarse)').matches;
+      const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.55);
+      keyLight.position.set(5.5, 11, 6.5);
+      keyLight.castShadow = !isSoftwareGl;
+      const shadowRes = isCompactViewport ? 1024 : 2048;
+      keyLight.shadow.mapSize.set(shadowRes, shadowRes);
+      keyLight.shadow.camera.near = 2;
+      keyLight.shadow.camera.far = 26;
+      const d = 6.5;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.normalBias = 0.02;
+      scene.add(keyLight);
+
+      const rimLight = new THREE.DirectionalLight(0x7dd3fc, 1.45);
+      rimLight.position.set(-5, 6.5, -7);
+      scene.add(rimLight);
+
+      const arenaSpot = new THREE.SpotLight(0xfff8e7, 22, 24, Math.PI / 4, 0.55, 1.5);
+      arenaSpot.position.set(0, 10.5, 0);
+      scene.add(arenaSpot);
+      scene.add(arenaSpot.target);
+
+      // =========================================================================
+      // 4. PROCEDURAL TEXTURES & RETRO BOXING RING
+      // =========================================================================
+      const RING_SURFACE_Y = 0.65;
+      const RING_HALF = 3.25;
+
+      function createRingMatTexture() {
+        const size = isCompactViewport || isSoftwareGl ? 512 : 1024;
+        const scale = size / 1024;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        // Retro warm cream-grey canvas mat
+        ctx.fillStyle = '#dde2ea';
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        // Woven fabric subtle grain
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.035)';
+        for (let y = 0; y < 1024; y += 6) {
+          ctx.fillRect(0, y, 1024, 2);
+        }
+        for (let x = 0; x < 1024; x += 6) {
+          ctx.fillRect(x, 0, 2, 1024);
+        }
+
+        // Outer border frame (classic retro arena)
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 22;
+        ctx.strokeRect(48, 48, 928, 928);
+
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(72, 72, 880, 880);
+
+        // Red & Blue corner arcs
+        ctx.fillStyle = 'rgba(225, 29, 72, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(76, 300);
+        ctx.lineTo(76, 724);
+        ctx.lineTo(240, 512);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.16)';
+        ctx.beginPath();
+        ctx.moveTo(948, 300);
+        ctx.lineTo(948, 724);
+        ctx.lineTo(784, 512);
+        ctx.closePath();
+        ctx.fill();
+
+        // Center ring emblem
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.arc(512, 512, 175, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#eab308';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(512, 512, 152, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Starburst lines in center
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const rad = i % 2 === 0 ? 118 : 54;
+          const px = 512 + Math.cos(ang) * rad;
+          const py = 512 + Math.sin(ang) * rad;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(512, 512, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        return tex;
+      }
+
+      function createContactShadowTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 62);
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+        grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.25)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(canvas);
+      }
+
+      const contactShadowTex = createContactShadowTexture();
+      const ropeSegments = [];
+
+      function buildArena() {
+        const arena = new THREE.Group();
+
+        // Studio tabletop/floor surface beneath ring
+        const floorGeo = new THREE.CircleGeometry(28, 64);
+        const floorMat = new THREE.MeshStandardMaterial({
+          color: 0x0e131f,
+          roughness: 0.85,
+          metalness: 0.08
+        });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = 0;
+        floor.receiveShadow = true;
+        arena.add(floor);
+
+        // Molded Toy Stadium Base Pedestal (dark slate plastic)
+        const baseMat = new THREE.MeshPhysicalMaterial({
+          color: 0x1a202c,
+          roughness: 0.55,
+          metalness: 0.08,
+          clearcoat: 0.25
+        });
+        const baseGeo = new THREE.BoxGeometry(8.1, 0.54, 8.1);
+        const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+        baseMesh.position.y = 0.27;
+        baseMesh.castShadow = true;
+        baseMesh.receiveShadow = true;
+        arena.add(baseMesh);
+
+        // Yellow Molded Plastic Apron Trim around the Ring
+        const yellowPlasticMat = new THREE.MeshPhysicalMaterial({
+          color: 0xfacc15,
+          roughness: 0.22,
+          metalness: 0.04,
+          clearcoat: 0.9,
+          clearcoatRoughness: 0.12
+        });
+        const trimGeo = new THREE.BoxGeometry(7.72, 0.16, 7.72);
+        const trimMesh = new THREE.Mesh(trimGeo, yellowPlasticMat);
+        trimMesh.position.y = 0.54;
+        trimMesh.castShadow = true;
+        trimMesh.receiveShadow = true;
+        arena.add(trimMesh);
+
+        // Ring Canvas Mat
+        const matGeo = new THREE.BoxGeometry(7.2, 0.12, 7.2);
+        const matTexture = createRingMatTexture();
+        const ringMatMaterial = new THREE.MeshStandardMaterial({
+          map: matTexture,
+          roughness: 0.72,
+          metalness: 0.02
+        });
+        const matMesh = new THREE.Mesh(matGeo, ringMatMaterial);
+        matMesh.position.y = RING_SURFACE_Y - 0.06;
+        matMesh.receiveShadow = true;
+        arena.add(matMesh);
+
+        // 4 Black Corner Posts + Yellow Corner Cushions
+        const postMat = new THREE.MeshStandardMaterial({
+          color: 0x111318,
+          roughness: 0.42,
+          metalness: 0.2
+        });
+        const chromeMat = new THREE.MeshStandardMaterial({
+          color: 0xe2e8f0,
+          roughness: 0.16,
+          metalness: 0.9
+        });
+
+        const corners = [
+          [-3.52, -3.52],
+          [3.52, -3.52],
+          [3.52, 3.52],
+          [-3.52, 3.52]
+        ];
+
+        const postGeo = new THREE.CylinderGeometry(0.16, 0.18, 2.35, 20);
+        const capGeo = new THREE.SphereGeometry(0.19, 16, 12);
+        const padGeo = new THREE.CapsuleGeometry(0.19, 1.28, 6, 12);
+        const collarGeo = new THREE.CylinderGeometry(0.24, 0.26, 0.16, 16);
+        const sleeveGeo = new THREE.CylinderGeometry(0.065, 0.065, 0.24, 10);
+
+        corners.forEach(([cx, cz]) => {
+          const postGroup = new THREE.Group();
+          postGroup.position.set(cx, RING_SURFACE_Y, cz);
+
+          const post = new THREE.Mesh(postGeo, postMat);
+          post.position.y = 1.12;
+          post.castShadow = true;
+          postGroup.add(post);
+
+          const cap = new THREE.Mesh(capGeo, chromeMat);
+          cap.position.y = 2.32;
+          postGroup.add(cap);
+
+          const pad = new THREE.Mesh(padGeo, yellowPlasticMat);
+          const dirX = -Math.sign(cx);
+          const dirZ = -Math.sign(cz);
+          pad.position.set(dirX * 0.16, 1.24, dirZ * 0.16);
+          pad.castShadow = true;
+          postGroup.add(pad);
+
+          const collar = new THREE.Mesh(collarGeo, yellowPlasticMat);
+          collar.position.y = 0.08;
+          postGroup.add(collar);
+
+          arena.add(postGroup);
+        });
+
+        // Taut Ropes (3 tiers: Blue bottom, White mid, Red top)
+        const ropeHeights = [RING_SURFACE_Y + 0.72, RING_SURFACE_Y + 1.26, RING_SURFACE_Y + 1.80];
+        const ropeColors = [0x2563eb, 0xf1f5f9, 0xef233c];
+
+        for (let tier = 0; tier < 3; tier++) {
+          const ropeMat = new THREE.MeshPhysicalMaterial({
+            color: ropeColors[tier],
+            roughness: 0.35,
+            metalness: 0.05,
+            clearcoat: 0.45
+          });
+
+          for (let side = 0; side < 4; side++) {
+            const cA = corners[side];
+            const cB = corners[(side + 1) % 4];
+            const y = ropeHeights[tier];
+
+            const pStart = new THREE.Vector3(cA[0], y, cA[1]);
+            const pMid = new THREE.Vector3((cA[0] + cB[0]) * 0.5, y, (cA[1] + cB[1]) * 0.5);
+            const pEnd = new THREE.Vector3(cB[0], y, cB[1]);
+
+            const curve = new THREE.CatmullRomCurve3([pStart, pMid.clone(), pEnd]);
+            const ropeGeo = new THREE.TubeGeometry(curve, 14, 0.042, 8, false);
+            const ropeMesh = new THREE.Mesh(ropeGeo, ropeMat);
+            ropeMesh.castShadow = true;
+            arena.add(ropeMesh);
+
+            [0.09, 0.91].forEach((tVal) => {
+              const sPos = new THREE.Vector3().lerpVectors(pStart, pEnd, tVal);
+              const sleeve = new THREE.Mesh(sleeveGeo, yellowPlasticMat);
+              sleeve.position.copy(sPos);
+              sleeve.lookAt(pEnd);
+              sleeve.rotateX(Math.PI / 2);
+              arena.add(sleeve);
+            });
+
+            ropeSegments.push({
+              mesh: ropeMesh,
+              pStart,
+              pMidRest: pMid,
+              pEnd,
+              deflect: 0,
+              side
+            });
+          }
+        }
+
+        scene.add(arena);
+      }
+
+      buildArena();
+
+      // =========================================================================
+      // 5. COMPOSITE ARTICULATED ROBOTS (SHARED GEOMETRIES FOR GPU EFFICIENCY)
+      // =========================================================================
+      const SHARED_ROBOT_GEOS = (() => {
+        const waistPoints = [
+          new THREE.Vector2(0.32, 0),
+          new THREE.Vector2(0.36, 0.06),
+          new THREE.Vector2(0.28, 0.12),
+          new THREE.Vector2(0.35, 0.18),
+          new THREE.Vector2(0.30, 0.24)
+        ];
+        const chestShape = new THREE.Shape();
+        chestShape.moveTo(-0.42, 0);
+        chestShape.lineTo(0.42, 0);
+        chestShape.lineTo(0.56, 0.72);
+        chestShape.lineTo(0.44, 0.86);
+        chestShape.lineTo(-0.44, 0.86);
+        chestShape.lineTo(-0.56, 0.72);
+        chestShape.closePath();
+
+        const chestGeo = new THREE.ExtrudeGeometry(chestShape, {
+          depth: 0.52,
+          bevelEnabled: true,
+          bevelThickness: 0.08,
+          bevelSize: 0.07,
+          bevelSegments: 3
+        });
+        chestGeo.translate(0, 0, -0.26);
+
+        const springPts = [];
+        for (let i = 0; i <= 50; i++) {
+          const t = i / 50;
+          const ang = t * 5.5 * Math.PI * 2;
+          springPts.push(new THREE.Vector3(Math.cos(ang) * 0.11, t * 0.22, Math.sin(ang) * 0.11));
+        }
+        const springCurve = new THREE.CatmullRomCurve3(springPts);
+
+        return {
+          shadowPlane: new THREE.PlaneGeometry(1.75, 1.75),
+          baseSlider: new THREE.CylinderGeometry(0.56, 0.64, 0.16, 22),
+          footRim: new THREE.TorusGeometry(0.55, 0.055, 8, 24),
+          foot: new THREE.BoxGeometry(0.28, 0.16, 0.56),
+          leg: new THREE.CylinderGeometry(0.11, 0.12, 0.48, 12),
+          waistBellows: new THREE.LatheGeometry(waistPoints, 18),
+          chest: chestGeo,
+          plate: new THREE.BoxGeometry(0.64, 0.44, 0.08),
+          emblem: new THREE.BoxGeometry(0.46, 0.12, 0.04),
+          backPack: new THREE.BoxGeometry(0.54, 0.5, 0.22),
+          pauldron: new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.6),
+          shoulderBall: new THREE.SphereGeometry(0.16, 12, 10),
+          upperArm: new THREE.CylinderGeometry(0.11, 0.1, 0.40, 12),
+          elbowJoint: new THREE.SphereGeometry(0.11, 10, 8),
+          forearm: new THREE.CylinderGeometry(0.11, 0.13, 0.40, 12),
+          cuff: new THREE.CylinderGeometry(0.14, 0.13, 0.14, 12),
+          gloveMain: new THREE.SphereGeometry(0.24, 16, 14),
+          thumb: new THREE.SphereGeometry(0.11, 10, 8),
+          collar: new THREE.CylinderGeometry(0.24, 0.28, 0.12, 16),
+          spring: new THREE.TubeGeometry(springCurve, 42, 0.024, 6, false),
+          cranium: new THREE.BoxGeometry(0.52, 0.44, 0.50),
+          dome: new THREE.CylinderGeometry(0.22, 0.25, 0.1, 14),
+          ear: new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12),
+          visor: new THREE.BoxGeometry(0.42, 0.12, 0.06),
+          jaw: new THREE.BoxGeometry(0.40, 0.15, 0.22),
+          grill: new THREE.BoxGeometry(0.28, 0.05, 0.04)
+        };
+      })();
+
+      const SHARED_CHROME_MAT = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.16, metalness: 0.88 });
+      const SHARED_RUBBER_MAT = new THREE.MeshStandardMaterial({ color: 0x181c24, roughness: 0.80, metalness: 0.05 });
+      const SHARED_SHADOW_MAT = new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, opacity: 0.52, depthWrite: false });
+
+      function createRobotModel(primaryHex, accentHex, eyeHex) {
+        const root = new THREE.Group();
+
+        const plasticMat = new THREE.MeshPhysicalMaterial({
+          color: primaryHex,
+          roughness: 0.22,
+          metalness: 0.04,
+          clearcoat: 0.94,
+          clearcoatRoughness: 0.09
+        });
+
+        const accentMat = new THREE.MeshPhysicalMaterial({
+          color: accentHex,
+          roughness: 0.25,
+          metalness: 0.05,
+          clearcoat: 0.85,
+          clearcoatRoughness: 0.12
+        });
+
+        const visorMat = new THREE.MeshStandardMaterial({
+          color: 0x0f172a,
+          roughness: 0.35,
+          metalness: 0.4,
+          emissive: eyeHex,
+          emissiveIntensity: 0.85
+        });
+
+        const shadowPlane = new THREE.Mesh(SHARED_ROBOT_GEOS.shadowPlane, SHARED_SHADOW_MAT);
+        shadowPlane.rotation.x = -Math.PI / 2;
+        shadowPlane.position.y = 0.015;
+        root.add(shadowPlane);
+
+        const baseSlider = new THREE.Mesh(SHARED_ROBOT_GEOS.baseSlider, SHARED_RUBBER_MAT);
+        baseSlider.position.y = 0.08;
+        baseSlider.castShadow = true;
+        baseSlider.receiveShadow = true;
+        root.add(baseSlider);
+
+        const footRim = new THREE.Mesh(SHARED_ROBOT_GEOS.footRim, plasticMat);
+        footRim.rotation.x = Math.PI / 2;
+        footRim.position.y = 0.14;
+        root.add(footRim);
+
+        const leftFoot = new THREE.Mesh(SHARED_ROBOT_GEOS.foot, plasticMat);
+        leftFoot.position.set(-0.26, 0.18, 0.08);
+        leftFoot.castShadow = true;
+        root.add(leftFoot);
+
+        const rightFoot = new THREE.Mesh(SHARED_ROBOT_GEOS.foot, plasticMat);
+        rightFoot.position.set(0.26, 0.18, 0.08);
+        rightFoot.castShadow = true;
+        root.add(rightFoot);
+
+        const leftLeg = new THREE.Mesh(SHARED_ROBOT_GEOS.leg, SHARED_CHROME_MAT);
+        leftLeg.position.set(-0.24, 0.46, 0);
+        leftLeg.castShadow = true;
+        root.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(SHARED_ROBOT_GEOS.leg, SHARED_CHROME_MAT);
+        rightLeg.position.set(0.24, 0.46, 0);
+        rightLeg.castShadow = true;
+        root.add(rightLeg);
+
+        const waistGroup = new THREE.Group();
+        waistGroup.position.y = 0.72;
+        root.add(waistGroup);
+
+        const waistBellows = new THREE.Mesh(SHARED_ROBOT_GEOS.waistBellows, SHARED_RUBBER_MAT);
+        waistBellows.castShadow = true;
+        waistGroup.add(waistBellows);
+
+        const torsoGroup = new THREE.Group();
+        torsoGroup.position.y = 0.24;
+        waistGroup.add(torsoGroup);
+
+        const chestMesh = new THREE.Mesh(SHARED_ROBOT_GEOS.chest, plasticMat);
+        chestMesh.castShadow = true;
+        chestMesh.receiveShadow = true;
+        torsoGroup.add(chestMesh);
+
+        const plateMesh = new THREE.Mesh(SHARED_ROBOT_GEOS.plate, SHARED_CHROME_MAT);
+        plateMesh.position.set(0, 0.48, 0.34);
+        plateMesh.castShadow = true;
+        torsoGroup.add(plateMesh);
+
+        const emblemStripe = new THREE.Mesh(SHARED_ROBOT_GEOS.emblem, accentMat);
+        emblemStripe.position.set(0, 0.48, 0.38);
+        torsoGroup.add(emblemStripe);
+
+        const backPack = new THREE.Mesh(SHARED_ROBOT_GEOS.backPack, SHARED_RUBBER_MAT);
+        backPack.position.set(0, 0.46, -0.34);
+        backPack.castShadow = true;
+        torsoGroup.add(backPack);
+
+        [-1, 1].forEach((sideSign) => {
+          const pauldron = new THREE.Mesh(SHARED_ROBOT_GEOS.pauldron, plasticMat);
+          pauldron.position.set(sideSign * 0.62, 0.76, 0);
+          pauldron.rotation.z = -sideSign * 0.35;
+          pauldron.castShadow = true;
+          torsoGroup.add(pauldron);
+        });
+
+        function buildArm(sideSign) {
+          const shoulderPivot = new THREE.Group();
+          shoulderPivot.position.set(sideSign * 0.62, 0.68, 0.04);
+          torsoGroup.add(shoulderPivot);
+
+          shoulderPivot.add(new THREE.Mesh(SHARED_ROBOT_GEOS.shoulderBall, SHARED_CHROME_MAT));
+
+          const upperArm = new THREE.Mesh(SHARED_ROBOT_GEOS.upperArm, plasticMat);
+          upperArm.position.set(0, -0.20, 0);
+          upperArm.castShadow = true;
+          shoulderPivot.add(upperArm);
+
+          const elbowPivot = new THREE.Group();
+          elbowPivot.position.set(0, -0.40, 0);
+          shoulderPivot.add(elbowPivot);
+
+          elbowPivot.add(new THREE.Mesh(SHARED_ROBOT_GEOS.elbowJoint, SHARED_CHROME_MAT));
+
+          const forearm = new THREE.Mesh(SHARED_ROBOT_GEOS.forearm, SHARED_CHROME_MAT);
+          forearm.position.set(0, 0, 0.21);
+          forearm.rotation.x = Math.PI / 2;
+          forearm.castShadow = true;
+          elbowPivot.add(forearm);
+
+          const gloveGroup = new THREE.Group();
+          gloveGroup.position.set(0, 0, 0.46);
+          elbowPivot.add(gloveGroup);
+
+          const cuff = new THREE.Mesh(SHARED_ROBOT_GEOS.cuff, accentMat);
+          cuff.rotation.x = Math.PI / 2;
+          cuff.position.z = -0.1;
+          gloveGroup.add(cuff);
+
+          const gloveMain = new THREE.Mesh(SHARED_ROBOT_GEOS.gloveMain, plasticMat);
+          gloveMain.scale.set(0.92, 0.96, 1.18);
+          gloveMain.position.z = 0.08;
+          gloveMain.castShadow = true;
+          gloveGroup.add(gloveMain);
+
+          const thumb = new THREE.Mesh(SHARED_ROBOT_GEOS.thumb, accentMat);
+          thumb.position.set(-sideSign * 0.18, 0.04, 0.04);
+          thumb.scale.set(0.85, 0.85, 1.2);
+          gloveGroup.add(thumb);
+
+          return { shoulderPivot, elbowPivot, gloveGroup };
+        }
+
+        const leftArm = buildArm(-1);
+        const rightArm = buildArm(1);
+
+        const collar = new THREE.Mesh(SHARED_ROBOT_GEOS.collar, SHARED_CHROME_MAT);
+        collar.position.y = 0.94;
+        torsoGroup.add(collar);
+
+        const springMesh = new THREE.Mesh(SHARED_ROBOT_GEOS.spring, SHARED_CHROME_MAT);
+        springMesh.position.y = 0.96;
+        torsoGroup.add(springMesh);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.y = 1.16;
+        torsoGroup.add(headGroup);
+
+        const cranium = new THREE.Mesh(SHARED_ROBOT_GEOS.cranium, plasticMat);
+        cranium.position.y = 0.24;
+        cranium.castShadow = true;
+        headGroup.add(cranium);
+
+        const dome = new THREE.Mesh(SHARED_ROBOT_GEOS.dome, accentMat);
+        dome.position.y = 0.49;
+        dome.castShadow = true;
+        headGroup.add(dome);
+
+        [-1, 1].forEach((s) => {
+          const ear = new THREE.Mesh(SHARED_ROBOT_GEOS.ear, SHARED_CHROME_MAT);
+          ear.rotation.z = Math.PI / 2;
+          ear.position.set(s * 0.28, 0.25, 0);
+          headGroup.add(ear);
+        });
+
+        const visor = new THREE.Mesh(SHARED_ROBOT_GEOS.visor, visorMat);
+        visor.position.set(0, 0.28, 0.24);
+        headGroup.add(visor);
+
+        const jawMesh = new THREE.Mesh(SHARED_ROBOT_GEOS.jaw, SHARED_CHROME_MAT);
+        jawMesh.position.set(0, 0.08, 0.23);
+        jawMesh.castShadow = true;
+        headGroup.add(jawMesh);
+
+        const grill = new THREE.Mesh(SHARED_ROBOT_GEOS.grill, SHARED_RUBBER_MAT);
+        grill.position.set(0, 0.10, 0.34);
+        headGroup.add(grill);
+
+        return {
+          root,
+          waistGroup,
+          torsoGroup,
+          leftArm,
+          rightArm,
+          springMesh,
+          headGroup,
+          jawMesh,
+          visorMat
+        };
+      }
+
+      // =========================================================================
+      // 6. SPARK PARTICLE SYSTEM (ZERO-GC PRE-ALLOCATED POOL)
+      // =========================================================================
+      const SPARK_COUNT = 120;
+      const sparkGeo = new THREE.BoxGeometry(0.05, 0.05, 0.22);
+      const sparkMat = new THREE.MeshBasicMaterial({
+        color: 0xffd166,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const sparkInstanced = new THREE.InstancedMesh(sparkGeo, sparkMat, SPARK_COUNT);
+      sparkInstanced.frustumCulled = false;
+      scene.add(sparkInstanced);
+
+      const sparks = [];
+      const _dummy = new THREE.Object3D();
+      const _sparkColor = new THREE.Color();
+
+      for (let i = 0; i < SPARK_COUNT; i++) {
+        sparks.push({
+          active: false,
+          pos: new THREE.Vector3(),
+          vel: new THREE.Vector3(),
+          life: 0,
+          maxLife: 0.4
+        });
+        _dummy.scale.set(0, 0, 0);
+        _dummy.updateMatrix();
+        sparkInstanced.setMatrixAt(i, _dummy.matrix);
+        sparkInstanced.setColorAt(i, new THREE.Color(0xffcc33));
+      }
+      sparkInstanced.instanceMatrix.needsUpdate = true;
+      if (sparkInstanced.instanceColor) sparkInstanced.instanceColor.needsUpdate = true;
+
+      let activeSparkCount = 0;
+
+      function spawnSparks(worldPos, count = 16, intense = false) {
+        let spawned = 0;
+        for (let i = 0; i < SPARK_COUNT && spawned < count; i++) {
+          const sp = sparks[i];
+          if (!sp.active) {
+            sp.active = true;
+            activeSparkCount++;
+            sp.pos.copy(worldPos);
+            const speed = intense ? (4.5 + Math.random() * 6.5) : (2.2 + Math.random() * 3.8);
+            const theta = Math.random() * Math.PI * 2;
+            const phi = Math.random() * Math.PI * 0.75;
+            sp.vel.set(
+              Math.sin(phi) * Math.cos(theta) * speed,
+              Math.cos(phi) * speed + (intense ? 2.5 : 1.0),
+              Math.sin(phi) * Math.sin(theta) * speed
+            );
+            sp.maxLife = intense ? (0.45 + Math.random() * 0.35) : (0.22 + Math.random() * 0.2);
+            sp.life = sp.maxLife;
+            _sparkColor.setHex(intense ? (Math.random() > 0.35 ? 0xfacc15 : 0xff6b35) : (Math.random() > 0.5 ? 0xfef08a : 0x93c5fd));
+            sparkInstanced.setColorAt(i, _sparkColor);
+            spawned++;
+          }
+        }
+        if (spawned > 0 && sparkInstanced.instanceColor) sparkInstanced.instanceColor.needsUpdate = true;
+      }
+
+      const _lookTarget = new THREE.Vector3();
+      function updateSparks(dt) {
+        if (activeSparkCount === 0) return;
+        let dirty = false;
+        for (let i = 0; i < SPARK_COUNT; i++) {
+          const sp = sparks[i];
+          if (!sp.active) continue;
+          dirty = true;
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            sp.active = false;
+            activeSparkCount = Math.max(0, activeSparkCount - 1);
+            _dummy.scale.set(0, 0, 0);
+            _dummy.updateMatrix();
+            sparkInstanced.setMatrixAt(i, _dummy.matrix);
+            continue;
+          }
+          sp.vel.y -= 16 * dt;
+          sp.pos.addScaledVector(sp.vel, dt);
+          if (sp.pos.y < RING_SURFACE_Y + 0.04) {
+            sp.pos.y = RING_SURFACE_Y + 0.04;
+            sp.vel.y = Math.abs(sp.vel.y) * 0.45;
+            sp.vel.x *= 0.8;
+            sp.vel.z *= 0.8;
+          }
+          const alpha = sp.life / sp.maxLife;
+          _dummy.position.copy(sp.pos);
+          _lookTarget.copy(sp.pos).add(sp.vel);
+          _dummy.lookAt(_lookTarget);
+          _dummy.scale.set(alpha, alpha, 0.5 + alpha * 1.4);
+          _dummy.updateMatrix();
+          sparkInstanced.setMatrixAt(i, _dummy.matrix);
+        }
+        if (dirty) sparkInstanced.instanceMatrix.needsUpdate = true;
+      }
+
+      // =========================================================================
+      // 7. FIGHTERS STATE, COMBAT PHYSICS & AI CONTROLLER
+      // =========================================================================
+      function createFighterState(id, startX, startYaw, primaryHex, accentHex, eyeHex) {
+        const model = createRobotModel(primaryHex, accentHex, eyeHex);
+        model.root.position.set(startX, RING_SURFACE_Y, 0);
+        model.root.rotation.y = startYaw;
+        scene.add(model.root);
+
+        return {
+          id,
+          model,
+          startX,
+          startYaw,
+          pos: new THREE.Vector3(startX, RING_SURFACE_Y, 0),
+          vel: new THREE.Vector3(),
+          yaw: startYaw,
+          jawHealth: 100,
+          roundsWon: 0,
+          headPopped: false,
+          headOffsetY: 0,
+          headVelY: 0,
+          headTiltX: 0,
+          headTiltZ: 0,
+          hitStun: 0,
+          hitFlash: 0,
+          recoilTilt: 0,
+          stepPhase: 0,
+          stepSoundCooldown: 0,
+          // Punch tracks
+          punches: {
+            L: { active: false, phase: 0, cooldown: 0, hitRegistered: false },
+            R: { active: false, phase: 0, cooldown: 0, hitRegistered: false }
+          },
+          nextHand: 'L',
+          punchBuffer: 0,
+          // Simple Joystick + Keyboard directional states
+          input: { jx: 0, jy: 0, up: false, down: false, left: false, right: false, mx: 0, mz: 0 },
+          // AI internal timer
+          aiTimer: 0,
+          aiStrafeDir: 1,
+          aiComboCooldown: 0
+        };
+      }
+
+      const redFighter = createFighterState(0, -1.75, Math.PI / 2, 0xe11d48, 0xfacc15, 0xfda4af);
+      const blueFighter = createFighterState(1, 1.75, -Math.PI / 2, 0x2563eb, 0x38bdf8, 0x93c5fd);
+      const fighters = [redFighter, blueFighter];
+
+      // Pre-allocated math helpers for zero GC in loop
+      const _glovePos = new THREE.Vector3();
+      const _oppJawPos = new THREE.Vector3();
+      const _oppTorsoPos = new THREE.Vector3();
+      const _forwardVec = new THREE.Vector3();
+      const _toOpp = new THREE.Vector3();
+      const _knockDir = new THREE.Vector3();
+
+      const gameState = {
+        mode: 'cpu', // 'cpu' | 'pvp' | 'online'
+        difficulty: 'medium', // 'easy' | 'medium' | 'hard'
+        phase: 'menu', // 'menu' | 'intro' | 'fighting' | 'ko' | 'matchEnd'
+        roundNumber: 1,
+        phaseTimer: 0,
+        hitStop: 0,
+        camShake: 0,
+        winnerId: -1,
+        camPreset: 0, // 0: Broadcast, 1: Dynamic Close, 2: Overhead Classic
+        orbitYaw: 0,
+        orbitPitch: 0
+      };
+
+      const onlineState = {
+        ws: null,
+        connected: false,
+        slot: 0, // 0 = Red, 1 = Blue
+        roomCode: null,
+        names: ['RED', 'BLUE'],
+        onlinePlayers: 0,
+        waitingType: null, // 'queued' | 'room' | null
+        rematchVoted: false,
+        lastInputSent: '',
+        reconnectTimer: null,
+        targets: [
+          { x: -1.75, z: 0, yaw: Math.PI / 2, vx: 0, vz: 0 },
+          { x: 1.75, z: 0, yaw: -Math.PI / 2, vx: 0, vz: 0 }
+        ]
+      };
+
+      function resetFighterForRound(f) {
+        f.pos.set(f.startX, RING_SURFACE_Y, 0);
+        f.vel.set(0, 0, 0);
+        f.yaw = f.startYaw;
+        f.jawHealth = 100;
+        f.headPopped = false;
+        f.headOffsetY = 0;
+        f.headVelY = 0;
+        f.headTiltX = 0;
+        f.headTiltZ = 0;
+        f.hitStun = 0;
+        f.hitFlash = 0;
+        f.recoilTilt = 0;
+        f.punches.L = { active: false, phase: 0, cooldown: 0, hitRegistered: false };
+        f.punches.R = { active: false, phase: 0, cooldown: 0, hitRegistered: false };
+        f.nextHand = 'L';
+        f.punchBuffer = 0;
+        f.input.up = false;
+        f.input.down = false;
+        f.input.left = false;
+        f.input.right = false;
+        f.input.mx = 0;
+        f.input.mz = 0;
+        f.model.root.position.copy(f.pos);
+        f.model.root.rotation.y = f.yaw;
+        f.model.headGroup.position.y = 1.16;
+        f.model.headGroup.rotation.set(0, 0, 0);
+        f.model.springMesh.scale.set(1, 1, 1);
+        f.model.visorMat.emissiveIntensity = 0.85;
+        onlineState.targets[f.id] = { x: f.startX, z: 0, yaw: f.startYaw, vx: 0, vz: 0 };
+      }
+
+      function triggerPunch(fighter, hand) {
+        if (gameState.phase !== 'fighting' || fighter.headPopped || fighter.hitStun > 0.12) return;
+        const p = fighter.punches[hand];
+        if (p.active || p.cooldown > 0) return;
+
+        if (gameState.mode === 'online') {
+          if (fighter.id !== onlineState.slot) return;
+          sendOnlineMessage({ type: 'punch', hand });
+        } else {
+          // Subtle arcade punch lunge toward opponent
+          const opp = fighters[fighter.id === 0 ? 1 : 0];
+          const ldx = opp.pos.x - fighter.pos.x;
+          const ldz = opp.pos.z - fighter.pos.z;
+          const lDist = Math.hypot(ldx, ldz);
+          if (lDist > 0.72 && lDist < 2.25) {
+            fighter.vel.x += (ldx / lDist) * 1.15;
+            fighter.vel.z += (ldz / lDist) * 1.15;
+          }
+        }
+
+        p.active = true;
+        p.phase = 0;
+        p.hitRegistered = false;
+        fighter.punchBuffer = 0;
+        sound.playWhoosh(hand === 'L' ? 1.12 : 0.95);
+      }
+
+      function triggerAutoPunch(fighter) {
+        if (gameState.phase !== 'fighting' || fighter.headPopped) return;
+        if (fighter.hitStun > 0.12) {
+          fighter.punchBuffer = 0.12;
+          return;
+        }
+        const primary = fighter.nextHand;
+        const alt = primary === 'L' ? 'R' : 'L';
+        const chosen = (!fighter.punches[primary].active && fighter.punches[primary].cooldown <= 0)
+          ? primary
+          : (!fighter.punches[alt].active && fighter.punches[alt].cooldown <= 0 ? alt : null);
+        if (!chosen) {
+          fighter.punchBuffer = 0.12;
+          return;
+        }
+        fighter.nextHand = chosen === 'L' ? 'R' : 'L';
+        triggerPunch(fighter, chosen);
+      }
+
+      function getCameraYaw() {
+        const baseYaw = gameState.camPreset === 1 ? 0.25 : 0;
+        return baseYaw + gameState.orbitYaw;
+      }
+
+      function computeMoveVector(f) {
+        const kx = (f.input.right ? 1 : 0) - (f.input.left ? 1 : 0);
+        const ky = (f.input.down ? 1 : 0) - (f.input.up ? 1 : 0);
+        const sx = THREE.MathUtils.clamp(f.input.jx + kx, -1, 1);
+        const sy = THREE.MathUtils.clamp(f.input.jy + ky, -1, 1);
+        const camYaw = getCameraYaw();
+        const cosY = Math.cos(camYaw);
+        const sinY = Math.sin(camYaw);
+        let mx = sx * cosY + sy * sinY;
+        let mz = -sx * sinY + sy * cosY;
+        const len = Math.hypot(mx, mz);
+        if (len > 1) {
+          mx /= len;
+          mz /= len;
+        }
+        return { mx, mz };
+      }
+
+      function triggerKnockout(winner, loser, reasonKey) {
+        if (gameState.phase !== 'fighting') return;
+        loser.headPopped = true;
+        loser.headVelY = 12.5;
+        loser.headTiltX = -0.35;
+        loser.headTiltZ = (Math.random() - 0.5) * 0.45;
+        loser.jawHealth = 0;
+
+        winner.roundsWon += 1;
+        gameState.winnerId = winner.id;
+        gameState.hitStop = 0.08;
+        gameState.camShake = 0.35;
+
+        loser.model.jawMesh.getWorldPosition(_oppJawPos);
+        spawnSparks(_oppJawPos, 38, true);
+        sound.playImpact('chin');
+        sound.playHeadPop();
+
+        if (winner.roundsWon >= 2) {
+          gameState.phase = 'matchEnd';
+          showCallout(t('knockout'), t(winner.id === 0 ? 'redChampion' : 'blueChampion'));
+        } else {
+          gameState.phase = 'ko';
+          showCallout(t('knockout'), reasonKey ? t(reasonKey) : t(winner.id === 0 ? 'redWinsRound' : 'blueWinsRound'));
+        }
+
+        updateScoreboardUI();
+        setTimeout(() => {
+          if (gameState.phase === 'ko' || gameState.phase === 'matchEnd') {
+            showPostRoundBar(true);
+          }
+        }, 950);
+      }
+
+      // CPU AI Logic (World-space directional movement)
+      function updateCPU(cpu, opp, dt) {
+        cpu.input.mx = 0;
+        cpu.input.mz = 0;
+
+        if (gameState.phase !== 'fighting' || cpu.headPopped) return;
+
+        const cfg = {
+          easy: { reaction: 0.52, punchChance: 0.45, aggroDist: 1.55, dodgeChance: 0.14 },
+          medium: { reaction: 0.28, punchChance: 0.72, aggroDist: 1.48, dodgeChance: 0.40 },
+          hard: { reaction: 0.14, punchChance: 0.92, aggroDist: 1.42, dodgeChance: 0.68 }
+        }[gameState.difficulty];
+
+        _toOpp.subVectors(opp.pos, cpu.pos);
+        _toOpp.y = 0;
+        const dist = _toOpp.length() || 0.001;
+        const dirX = _toOpp.x / dist;
+        const dirZ = _toOpp.z / dist;
+        const perpX = -dirZ * cpu.aiStrafeDir;
+        const perpZ = dirX * cpu.aiStrafeDir;
+
+        const desiredYaw = Math.atan2(_toOpp.x, _toOpp.z);
+        let angleDiff = desiredYaw - cpu.yaw;
+        while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+        while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+
+        cpu.aiTimer -= dt;
+        cpu.aiComboCooldown = Math.max(0, cpu.aiComboCooldown - dt);
+
+        if (dist > cfg.aggroDist + 0.18) {
+          cpu.input.mx = dirX * 0.9 + perpX * 0.25;
+          cpu.input.mz = dirZ * 0.9 + perpZ * 0.25;
+        } else if (dist < 1.02) {
+          cpu.input.mx = -dirX * 0.85 + perpX * 0.35;
+          cpu.input.mz = -dirZ * 0.85 + perpZ * 0.35;
+        } else {
+          cpu.input.mx = perpX * 0.45;
+          cpu.input.mz = perpZ * 0.45;
+        }
+
+        if (cpu.aiTimer <= 0) {
+          cpu.aiTimer = cfg.reaction * (0.7 + Math.random() * 0.6);
+          cpu.aiStrafeDir = Math.random() > 0.5 ? 1 : -1;
+
+          const oppSwinging = opp.punches.L.active || opp.punches.R.active;
+          if (oppSwinging && Math.random() < cfg.dodgeChance) {
+            cpu.input.mx = -dirX;
+            cpu.input.mz = -dirZ;
+          }
+
+          if (dist < 1.82 && Math.abs(angleDiff) < 0.55 && cpu.aiComboCooldown <= 0) {
+            if (Math.random() < cfg.punchChance) {
+              const hand = Math.random() > 0.48 ? 'R' : 'L';
+              triggerPunch(cpu, hand);
+              cpu.aiComboCooldown = cfg.reaction * 0.85;
+              if (gameState.difficulty === 'hard' && Math.random() < 0.52) {
+                setTimeout(() => triggerPunch(cpu, hand === 'L' ? 'R' : 'L'), 175);
+              }
+            }
+          }
+        }
+      }
+
+      // Per-Frame Fighter Kinematics & Hitbox Collisions
+      function updateFighter(f, opp, dt) {
+        const MOVE_SPEED = 3.2;
+        const PUNCH_DURATION = 0.34;
+        const isOnline = gameState.mode === 'online';
+        const isCPU = gameState.mode === 'cpu' && f.id === 1;
+
+        if (f.hitStun > 0) f.hitStun = Math.max(0, f.hitStun - dt);
+        if (f.hitFlash > 0) {
+          f.hitFlash = Math.max(0, f.hitFlash - dt);
+          f.model.visorMat.emissiveIntensity = 0.85 + (f.hitFlash / 0.18) * 2.1;
+        }
+        if (f.punchBuffer > 0) {
+          f.punchBuffer = Math.max(0, f.punchBuffer - dt);
+          if (gameState.phase === 'fighting' && !f.headPopped && f.hitStun <= 0.12) {
+            const pA = f.punches[f.nextHand];
+            const pB = f.punches[f.nextHand === 'L' ? 'R' : 'L'];
+            if ((!pA.active && pA.cooldown <= 0) || (!pB.active && pB.cooldown <= 0)) {
+              triggerAutoPunch(f);
+            }
+          }
+        }
+        f.recoilTilt = THREE.MathUtils.damp(f.recoilTilt, 0, 12, dt);
+
+        if (isOnline) {
+          // Online Mode: Smoothly interpolate toward authoritative server target
+          const tgt = onlineState.targets[f.id];
+          f.pos.x = THREE.MathUtils.damp(f.pos.x, tgt.x, f.id === onlineState.slot ? 18 : 22, dt);
+          f.pos.z = THREE.MathUtils.damp(f.pos.z, tgt.z, f.id === onlineState.slot ? 18 : 22, dt);
+
+          let yawDiff = tgt.yaw - f.yaw;
+          while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+          while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+          f.yaw += yawDiff * (1 - Math.exp(-20 * dt));
+
+          f.vel.set(tgt.vx, 0, tgt.vz);
+          if (f.vel.lengthSq() > 0.25) {
+            f.stepPhase += dt * 11;
+            f.stepSoundCooldown -= dt;
+            if (f.stepSoundCooldown <= 0 && f.id === onlineState.slot) {
+              sound.playStep();
+              f.stepSoundCooldown = 0.28;
+            }
+          }
+        } else {
+          // Offline Mode (CPU / 2P Local): Arena-space joystick movement + auto-face opponent
+          if (gameState.phase === 'fighting' && !f.headPopped) {
+            _toOpp.subVectors(opp.pos, f.pos);
+            const oppDist = _toOpp.length();
+            if (oppDist > 0.25) {
+              const targetYaw = Math.atan2(_toOpp.x, _toOpp.z);
+              let diff = targetYaw - f.yaw;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              const maxTurn = (f.punches.L.active || f.punches.R.active ? 9.5 : 5.4) * dt;
+              f.yaw += THREE.MathUtils.clamp(diff, -maxTurn, maxTurn);
+            }
+
+            let mx = f.input.mx;
+            let mz = f.input.mz;
+            if (!isCPU) {
+              const vec = computeMoveVector(f);
+              mx = vec.mx;
+              mz = vec.mz;
+            }
+            const mag = Math.hypot(mx, mz);
+
+            if (mag > 0.05 && f.hitStun <= 0.05) {
+              const scale = mag > 1 ? 1 / mag : 1;
+              f.vel.x = THREE.MathUtils.damp(f.vel.x, mx * scale * MOVE_SPEED, 14, dt);
+              f.vel.z = THREE.MathUtils.damp(f.vel.z, mz * scale * MOVE_SPEED, 14, dt);
+              f.stepPhase += dt * 11;
+              f.stepSoundCooldown -= dt;
+              if (f.stepSoundCooldown <= 0) {
+                sound.playStep();
+                f.stepSoundCooldown = 0.28;
+              }
+            } else {
+              f.vel.x = THREE.MathUtils.damp(f.vel.x, 0, 10, dt);
+              f.vel.z = THREE.MathUtils.damp(f.vel.z, 0, 10, dt);
+            }
+          } else {
+            f.vel.x = THREE.MathUtils.damp(f.vel.x, 0, 8, dt);
+            f.vel.z = THREE.MathUtils.damp(f.vel.z, 0, 8, dt);
+          }
+
+          f.pos.x += f.vel.x * dt;
+          f.pos.z += f.vel.z * dt;
+        }
+
+        // Ring Rope Perimeter Bounce Visuals
+        const maxBound = RING_HALF - 0.52;
+        if (f.pos.x >= maxBound - 0.02) {
+          f.pos.x = Math.min(f.pos.x, maxBound);
+          if (!isOnline) f.vel.x = -Math.abs(f.vel.x) * 0.55;
+          deflectRopes(1, 0.32);
+        } else if (f.pos.x <= -maxBound + 0.02) {
+          f.pos.x = Math.max(f.pos.x, -maxBound);
+          if (!isOnline) f.vel.x = Math.abs(f.vel.x) * 0.55;
+          deflectRopes(3, 0.32);
+        }
+        if (f.pos.z >= maxBound - 0.02) {
+          f.pos.z = Math.min(f.pos.z, maxBound);
+          if (!isOnline) f.vel.z = -Math.abs(f.vel.z) * 0.55;
+          deflectRopes(2, 0.32);
+        } else if (f.pos.z <= -maxBound + 0.02) {
+          f.pos.z = Math.max(f.pos.z, -maxBound);
+          if (!isOnline) f.vel.z = Math.abs(f.vel.z) * 0.55;
+          deflectRopes(0, 0.32);
+        }
+
+        // Update Robot Transform
+        f.model.root.position.copy(f.pos);
+        f.model.root.rotation.y = f.yaw;
+
+        const bob = Math.abs(Math.sin(f.stepPhase)) * (f.vel.lengthSq() > 0.09 ? 0.045 : 0);
+        f.model.waistGroup.position.y = 0.72 + bob;
+        f.model.waistGroup.rotation.x = -f.recoilTilt;
+
+        let torsoTwist = 0;
+        let torsoLean = f.vel.lengthSq() > 0.16 ? 0.06 : 0;
+        let matricesUpdatedThisFrame = false;
+
+        ['L', 'R'].forEach((hand) => {
+          const p = f.punches[hand];
+          const sideSign = hand === 'L' ? -1 : 1;
+          const armObj = hand === 'L' ? f.model.leftArm : f.model.rightArm;
+
+          if (p.cooldown > 0) p.cooldown = Math.max(0, p.cooldown - dt);
+
+          let ext = 0;
+          if (p.active) {
+            p.phase += dt / PUNCH_DURATION;
+            if (p.phase >= 1) {
+              p.active = false;
+              p.phase = 0;
+              p.cooldown = 0.08;
+            } else if (p.phase < 0.25) {
+              ext = -0.25 * (p.phase / 0.25);
+            } else if (p.phase < 0.58) {
+              const k = (p.phase - 0.25) / 0.33;
+              ext = Math.sin(k * Math.PI * 0.5);
+            } else {
+              const k = (p.phase - 0.58) / 0.42;
+              ext = 1 - k;
+            }
+          }
+
+          const posExt = Math.max(0, ext);
+          const windBack = ext < 0 ? -ext : 0;
+          armObj.shoulderPivot.rotation.x = THREE.MathUtils.lerp(-0.45, -2.08, posExt) + windBack * 0.42;
+          armObj.shoulderPivot.rotation.y = sideSign * THREE.MathUtils.lerp(0.20, -0.26, posExt);
+          armObj.elbowPivot.rotation.x = THREE.MathUtils.lerp(-0.58, 1.44, posExt) - windBack * 0.35;
+          armObj.gloveGroup.position.z = 0.46 + posExt * 0.24;
+
+          torsoTwist += -sideSign * ext * 0.38;
+          torsoLean += posExt * 0.14;
+
+          // Offline Hitbox Check during active strike window (server handles this in online mode)
+          if (!isOnline && gameState.phase === 'fighting' && p.active && !p.hitRegistered && p.phase >= 0.28 && p.phase <= 0.62) {
+            if (!matricesUpdatedThisFrame) {
+              f.model.root.updateMatrixWorld(true);
+              opp.model.root.updateMatrixWorld(true);
+              matricesUpdatedThisFrame = true;
+            }
+
+            armObj.gloveGroup.getWorldPosition(_glovePos);
+            opp.model.jawMesh.getWorldPosition(_oppJawPos);
+            opp.model.torsoGroup.getWorldPosition(_oppTorsoPos);
+            _oppTorsoPos.y += 0.42;
+
+            const distChin = _glovePos.distanceTo(_oppJawPos);
+            const distBody = _glovePos.distanceTo(_oppTorsoPos);
+
+            const oppIdle = !opp.punches.L.active && !opp.punches.R.active && opp.hitStun <= 0;
+            _toOpp.subVectors(f.pos, opp.pos).normalize();
+            _forwardVec.set(Math.sin(opp.yaw), 0, Math.cos(opp.yaw));
+            const facingAttacker = _forwardVec.dot(_toOpp);
+
+            if (distChin < 0.46) {
+              p.hitRegistered = true;
+              const isCounterOrAngle = !oppIdle || facingAttacker < 0.78 || opp.vel.lengthSq() > 0.56;
+
+              if (oppIdle && facingAttacker >= 0.78 && opp.jawHealth > 36) {
+                opp.jawHealth = Math.max(10, opp.jawHealth - 18);
+                _knockDir.subVectors(opp.pos, f.pos).normalize();
+                opp.vel.addScaledVector(_knockDir, 2.8);
+                opp.recoilTilt = 0.12;
+                spawnSparks(_glovePos, 10, false);
+                sound.playImpact('block');
+                updateScoreboardUI();
+              } else {
+                const chinDamage = isCounterOrAngle ? 42 : 28;
+                opp.jawHealth = Math.max(0, opp.jawHealth - chinDamage);
+
+                if ((distChin < 0.34 && isCounterOrAngle) || opp.jawHealth <= 0) {
+                  triggerKnockout(f, opp, 'chinShot');
+                } else {
+                  opp.hitStun = 0.22;
+                  opp.hitFlash = 0.18;
+                  opp.recoilTilt = 0.28;
+                  opp.headTiltX = -0.22;
+                  _knockDir.subVectors(opp.pos, f.pos).normalize();
+                  opp.vel.addScaledVector(_knockDir, 4.2);
+                  gameState.camShake = 0.14;
+                  spawnSparks(_oppJawPos, 18, true);
+                  sound.playImpact('chin');
+                  updateScoreboardUI();
+                }
+              }
+            } else if (distBody < 0.56) {
+              p.hitRegistered = true;
+              opp.jawHealth = Math.max(8, opp.jawHealth - 10);
+              opp.hitStun = 0.14;
+              opp.hitFlash = 0.12;
+              opp.recoilTilt = 0.18;
+              _knockDir.subVectors(opp.pos, f.pos).normalize();
+              opp.vel.addScaledVector(_knockDir, 3.6);
+              gameState.camShake = 0.08;
+              spawnSparks(_glovePos, 12, false);
+              sound.playImpact('body');
+              updateScoreboardUI();
+            }
+          }
+        });
+
+        f.model.torsoGroup.rotation.y = THREE.MathUtils.damp(f.model.torsoGroup.rotation.y, torsoTwist, 16, dt);
+        f.model.torsoGroup.rotation.x = THREE.MathUtils.damp(f.model.torsoGroup.rotation.x, torsoLean, 14, dt);
+
+        if (f.headPopped) {
+          const springRest = 0.92;
+          const k = 120;
+          const damp = 6.5;
+          const accel = -k * (f.headOffsetY - springRest) - damp * f.headVelY;
+          f.headVelY += accel * dt;
+          f.headOffsetY += f.headVelY * dt;
+          f.model.headGroup.position.y = 1.16 + Math.max(0, f.headOffsetY);
+          f.model.headGroup.rotation.x = THREE.MathUtils.damp(f.model.headGroup.rotation.x, f.headTiltX, 6, dt);
+          f.model.headGroup.rotation.z = THREE.MathUtils.damp(f.model.headGroup.rotation.z, f.headTiltZ, 6, dt);
+          const springScaleY = 1 + Math.max(0, f.headOffsetY) / 0.22;
+          f.model.springMesh.scale.set(0.92, springScaleY, 0.92);
+        } else {
+          f.headTiltX = THREE.MathUtils.damp(f.headTiltX, 0, 10, dt);
+          f.headTiltZ = THREE.MathUtils.damp(f.headTiltZ, 0, 10, dt);
+          f.model.headGroup.rotation.x = f.headTiltX;
+          f.model.headGroup.rotation.z = f.headTiltZ;
+          f.model.headGroup.position.y = 1.16;
+          f.model.springMesh.scale.set(1, 1, 1);
+        }
+      }
+
+      // Robot-to-Robot Body Separation Physics (Offline)
+      function resolveRobotCollision() {
+        if (gameState.mode === 'online') return;
+        const minDist = 1.16;
+        _toOpp.subVectors(blueFighter.pos, redFighter.pos);
+        _toOpp.y = 0;
+        const dist = _toOpp.length();
+        if (dist > 0.0001 && dist < minDist) {
+          const overlap = (minDist - dist) * 0.5;
+          _toOpp.divideScalar(dist);
+          redFighter.pos.addScaledVector(_toOpp, -overlap);
+          blueFighter.pos.addScaledVector(_toOpp, overlap);
+        }
+      }
+
+      let ropesMoving = false;
+      function deflectRopes(sideIndex, amount) {
+        for (const r of ropeSegments) {
+          if (r.side === sideIndex) {
+            r.deflect = Math.max(r.deflect, amount);
+            ropesMoving = true;
+          }
+        }
+      }
+
+      function updateRopes(dt) {
+        if (!ropesMoving) return;
+        let anyActive = false;
+        const tWave = Math.sin(performance.now() * 0.04);
+        for (const r of ropeSegments) {
+          if (r.deflect > 0.002) {
+            anyActive = true;
+            r.deflect = THREE.MathUtils.damp(r.deflect, 0, 10, dt);
+            const push = r.deflect * tWave;
+            const outX = r.side === 1 ? push : r.side === 3 ? -push : 0;
+            const outZ = r.side === 2 ? push : r.side === 0 ? -push : 0;
+            r.mesh.position.set(outX * 0.35, 0, outZ * 0.35);
+          } else if (r.mesh.position.x !== 0 || r.mesh.position.z !== 0) {
+            r.mesh.position.set(0, 0, 0);
+          }
+        }
+        ropesMoving = anyActive;
+      }
+
+      // =========================================================================
+      // 8. WEBSOCKET ONLINE MULTIPLAYER CLIENT
+      // =========================================================================
+      function sendOnlineMessage(payload) {
+        if (onlineState.ws && onlineState.ws.readyState === WebSocket.OPEN) {
+          onlineState.ws.send(JSON.stringify(payload));
+        }
+      }
+
+      function sendOnlineInputIfChanged() {
+        if (gameState.mode !== 'online' || !onlineState.connected || gameState.phase !== 'fighting') return;
+        const { mx, mz } = computeMoveVector(fighters[onlineState.slot]);
+        const qx = Math.round(mx * 20) / 20;
+        const qz = Math.round(mz * 20) / 20;
+        const key = `${qx},${qz}`;
+        if (key !== onlineState.lastInputSent) {
+          onlineState.lastInputSent = key;
+          sendOnlineMessage({ type: 'input', mx: qx, mz: qz });
+        }
+      }
+
+      function connectWebSocket(onReady) {
+        if (onlineState.ws && onlineState.ws.readyState === WebSocket.OPEN) {
+          if (onReady) onReady();
+          return;
+        }
+        if (onlineState.ws && onlineState.ws.readyState === WebSocket.CONNECTING) {
+          if (onReady) {
+            const prevOpen = onlineState.ws.onopen;
+            onlineState.ws.onopen = (ev) => {
+              if (prevOpen) prevOpen(ev);
+              onReady();
+            };
+          }
+          return;
+        }
+
+        const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${proto}//${window.location.host}/ws`);
+        onlineState.ws = ws;
+
+        ws.onopen = () => {
+          onlineState.connected = true;
+          document.getElementById('online-error').textContent = '';
+          if (onReady) onReady();
+        };
+
+        ws.onmessage = (ev) => {
+          let msg;
+          try {
+            msg = JSON.parse(ev.data);
+          } catch {
+            return;
+          }
+
+          if (msg.type === 'lobby') {
+            onlineState.onlinePlayers = msg.onlinePlayers || 0;
+            updateOnlineLobbyUI();
+            return;
+          }
+
+          if (msg.type === 'queued') {
+            onlineState.waitingType = 'queued';
+            onlineState.roomCode = null;
+            updateOnlineLobbyUI();
+            return;
+          }
+
+          if (msg.type === 'roomCreated') {
+            onlineState.waitingType = 'room';
+            onlineState.roomCode = msg.code;
+            onlineState.slot = 0;
+            updateOnlineLobbyUI();
+            return;
+          }
+
+          if (msg.type === 'leftRoom') {
+            onlineState.waitingType = null;
+            onlineState.roomCode = null;
+            updateOnlineLobbyUI();
+            return;
+          }
+
+          if (msg.type === 'error') {
+            onlineState.waitingType = null;
+            document.getElementById('online-error').textContent = t(msg.reason) || 'Error';
+            updateOnlineLobbyUI();
+            return;
+          }
+
+          if (msg.type === 'roomJoined') {
+            onlineState.waitingType = null;
+            onlineState.roomCode = msg.code;
+            onlineState.slot = msg.slot;
+            onlineState.names = msg.names || ['RED', 'BLUE'];
+            onlineState.rematchVoted = false;
+            gameState.mode = 'online';
+            redFighter.roundsWon = 0;
+            blueFighter.roundsWon = 0;
+            elMenuModal.classList.add('hidden');
+            applyTranslations();
+            updateControlLayout();
+            return;
+          }
+
+          if (msg.type === 'state') {
+            if (gameState.mode !== 'online') return;
+            gameState.phase = msg.phase;
+            gameState.roundNumber = msg.roundNumber;
+            gameState.winnerId = msg.winnerId;
+
+            msg.fighters.forEach((sf, idx) => {
+              const f = fighters[idx];
+              onlineState.targets[idx] = { x: sf.x, z: sf.z, yaw: sf.yaw, vx: sf.vx, vz: sf.vz };
+              f.jawHealth = sf.jawHealth;
+              f.roundsWon = sf.roundsWon;
+              f.hitStun = sf.hitStun;
+              f.headPopped = sf.headPopped;
+
+              if (idx !== onlineState.slot) {
+                if (sf.pL >= 0) {
+                  f.punches.L.active = true;
+                  f.punches.L.phase = sf.pL;
+                } else {
+                  f.punches.L.active = false;
+                }
+                if (sf.pR >= 0) {
+                  f.punches.R.active = true;
+                  f.punches.R.phase = sf.pR;
+                } else {
+                  f.punches.R.active = false;
+                }
+              }
+            });
+            updateScoreboardUI();
+            return;
+          }
+
+          if (msg.type === 'event') {
+            handleOnlineEvent(msg);
+          }
+        };
+
+        ws.onerror = () => {
+          onlineState.connected = false;
+          if (onlineState.waitingType || onReady) {
+            onlineState.waitingType = null;
+            document.getElementById('online-error').textContent = t('opponentLeft');
+            updateOnlineLobbyUI();
+          }
+        };
+
+        ws.onclose = () => {
+          onlineState.connected = false;
+          onlineState.ws = null;
+          if (gameState.mode === 'online' && gameState.phase !== 'menu') {
+            showCallout(t('opponentLeft'));
+            showPostRoundBar(true);
+          } else if (onlineState.waitingType) {
+            onlineState.waitingType = null;
+            updateOnlineLobbyUI();
+          }
+        };
+      }
+
+      const _eventSparkPos = new THREE.Vector3();
+      function handleOnlineEvent(msg) {
+        if (msg.event === 'roundStart') {
+          gameState.roundNumber = msg.roundNumber;
+          gameState.phase = 'intro';
+          onlineState.rematchVoted = false;
+          onlineState.lastInputSent = '';
+          resetFighterForRound(redFighter);
+          resetFighterForRound(blueFighter);
+          showPostRoundBar(false);
+          updateScoreboardUI();
+          updateControlLayout();
+          showCallout(`${t('round')} ${msg.roundNumber}`);
+          sound.playBell(1);
+        } else if (msg.event === 'fight') {
+          gameState.phase = 'fighting';
+          showCallout(t('fightCall'));
+          sound.playBell(2);
+          sendOnlineInputIfChanged();
+          setTimeout(() => {
+            if (gameState.phase === 'fighting') showCallout('');
+          }, 850);
+        } else if (msg.event === 'punch') {
+          if (msg.fighterId !== onlineState.slot) {
+            const f = fighters[msg.fighterId];
+            f.punches[msg.hand].active = true;
+            f.punches[msg.hand].phase = 0;
+            sound.playWhoosh(msg.hand === 'L' ? 1.12 : 0.95);
+          }
+        } else if (msg.event === 'hit') {
+          const target = fighters[msg.targetId];
+          if (msg.pos) _eventSparkPos.set(msg.pos[0], msg.pos[1], msg.pos[2]);
+          if (msg.hitType === 'block') {
+            target.recoilTilt = 0.12;
+            spawnSparks(_eventSparkPos, 10, false);
+            sound.playImpact('block');
+          } else if (msg.hitType === 'chin') {
+            target.hitFlash = 0.18;
+            target.recoilTilt = 0.28;
+            target.headTiltX = -0.22;
+            gameState.camShake = 0.14;
+            spawnSparks(_eventSparkPos, 18, true);
+            sound.playImpact('chin');
+          } else {
+            target.hitFlash = 0.12;
+            target.recoilTilt = 0.18;
+            gameState.camShake = 0.08;
+            spawnSparks(_eventSparkPos, 12, false);
+            sound.playImpact('body');
+          }
+        } else if (msg.event === 'ko') {
+          const loser = fighters[msg.loserId];
+          const winner = fighters[msg.winnerId];
+          loser.headPopped = true;
+          loser.headVelY = 12.5;
+          loser.headTiltX = -0.35;
+          loser.headTiltZ = (Math.random() - 0.5) * 0.45;
+          loser.jawHealth = 0;
+          if (msg.roundsWon) {
+            redFighter.roundsWon = msg.roundsWon[0];
+            blueFighter.roundsWon = msg.roundsWon[1];
+          }
+          gameState.hitStop = 0.08;
+          gameState.camShake = 0.35;
+          gameState.phase = msg.matchEnd ? 'matchEnd' : 'ko';
+          if (msg.pos) _eventSparkPos.set(msg.pos[0], msg.pos[1], msg.pos[2]);
+          spawnSparks(_eventSparkPos, 38, true);
+          sound.playImpact('chin');
+          sound.playHeadPop();
+
+          const subKey = msg.matchEnd
+            ? (winner.id === 0 ? 'redChampion' : 'blueChampion')
+            : (winner.id === 0 ? 'redWinsRound' : 'blueWinsRound');
+          showCallout(t('knockout'), t(subKey));
+          updateScoreboardUI();
+
+          if (msg.matchEnd) {
+            setTimeout(() => {
+              if (gameState.phase === 'matchEnd') showPostRoundBar(true);
+            }, 950);
+          }
+        } else if (msg.event === 'rematchVote') {
+          if (msg.slot === onlineState.slot) {
+            onlineState.rematchVoted = true;
+            updateScoreboardUI();
+          }
+        } else if (msg.event === 'opponentLeft') {
+          onlineState.roomCode = null;
+          gameState.phase = 'matchEnd';
+          showCallout(t('opponentLeft'));
+          showPostRoundBar(true);
+        }
+      }
+
+      // =========================================================================
+      // 9. UI CONTROLLERS, INPUT HANDLING & MATCH FLOW
+      // =========================================================================
+      const elMenuModal = document.getElementById('menu-modal');
+      const elCallout = document.getElementById('callout-banner');
+      const elCalloutSub = document.getElementById('callout-sub');
+      const elPostRoundBar = document.getElementById('post-round-bar');
+      const elRedJawBar = document.getElementById('red-jaw-bar');
+      const elBlueJawBar = document.getElementById('blue-jaw-bar');
+      const elRedPips = document.getElementById('red-pips');
+      const elBluePips = document.getElementById('blue-pips');
+      const elRoundBadge = document.getElementById('ui-round-badge');
+      const elArcadeDeck = document.getElementById('arcade-deck');
+      const elDesktopHint = document.getElementById('desktop-hint-strip');
+      const elLangSelect = document.getElementById('lang-select');
+
+      LANGUAGES.forEach((lang) => {
+        const opt = document.createElement('option');
+        opt.value = lang.code;
+        opt.textContent = lang.name;
+        elLangSelect.appendChild(opt);
+      });
+      elLangSelect.value = currentLang;
+
+      let forceTouchDeck = true;
+
+      // Cached HUD state to prevent redundant DOM writes inside 60fps loop
+      const hudCache = { redJaw: -1, blueJaw: -1, round: -1, redWins: -1, blueWins: -1, phase: '' };
+
+      function updateOnlineLobbyUI() {
+        const countEl = document.getElementById('online-lobby-count');
+        countEl.textContent = onlineState.onlinePlayers > 0 ? `${onlineState.onlinePlayers} ${t('onlineCount')}` : '';
+
+        const waitingBox = document.getElementById('online-waiting-box');
+        const actionsBox = document.getElementById('online-actions-box');
+        const statusText = document.getElementById('online-status-text');
+        const codeDisplay = document.getElementById('display-room-code');
+        const copyBtn = document.getElementById('btn-copy-link');
+
+        if (onlineState.waitingType) {
+          waitingBox.classList.add('visible');
+          actionsBox.style.display = 'none';
+          if (onlineState.waitingType === 'queued') {
+            statusText.textContent = t('searchingMatch');
+            codeDisplay.textContent = '';
+            copyBtn.style.display = 'none';
+          } else {
+            statusText.textContent = t('waitingOpponent');
+            codeDisplay.textContent = onlineState.roomCode || '';
+            copyBtn.style.display = 'inline-flex';
+          }
+        } else {
+          waitingBox.classList.remove('visible');
+          actionsBox.style.display = 'flex';
+        }
+      }
+
+      function applyTranslations() {
+        document.documentElement.lang = currentLang;
+        document.documentElement.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+        document.title = t('title');
+
+        document.getElementById('ui-brand').textContent = t('brand');
+        document.getElementById('menu-title').textContent = t('title');
+        document.getElementById('menu-subtitle').textContent = t('subtitle');
+        document.getElementById('label-mode').textContent = t('mode');
+        document.getElementById('btn-mode-cpu').textContent = t('modeCpu');
+        document.getElementById('btn-mode-pvp').textContent = t('modePvp');
+        document.getElementById('btn-mode-online').textContent = t('modeOnline');
+        document.getElementById('label-difficulty').textContent = t('difficulty');
+        document.getElementById('btn-diff-easy').textContent = t('easy');
+        document.getElementById('btn-diff-medium').textContent = t('medium');
+        document.getElementById('btn-diff-hard').textContent = t('hard');
+        document.getElementById('btn-start-fight').textContent = t('fight');
+        document.getElementById('btn-resume-fight').textContent = t('resume');
+        document.getElementById('btn-back-menu').textContent = t('menu');
+        document.getElementById('ui-cam-label').textContent = t('cam');
+
+        // Online labels
+        document.getElementById('label-your-name').textContent = t('yourName');
+        document.getElementById('btn-quick-match').textContent = t('quickMatch');
+        document.getElementById('btn-create-room').textContent = t('createRoom');
+        document.getElementById('btn-join-room').textContent = t('joinRoom');
+        document.getElementById('btn-copy-link').textContent = t('copyLink');
+        document.getElementById('btn-cancel-online').textContent = t('cancel');
+
+        if (gameState.mode === 'online') {
+          document.getElementById('ui-red-label').textContent = onlineState.names[0] || t('red');
+          document.getElementById('ui-blue-label').textContent = onlineState.names[1] || t('blue');
+        } else {
+          document.getElementById('ui-red-label').textContent = t('red');
+          document.getElementById('ui-blue-label').textContent = gameState.mode === 'cpu' ? t('cpu') : t('blue');
+        }
+
+        document.querySelectorAll('[data-i18n="leftShort"]').forEach((el) => (el.textContent = t('leftShort')));
+        document.querySelectorAll('[data-i18n="rightShort"]').forEach((el) => (el.textContent = t('rightShort')));
+
+        const legend = document.getElementById('controls-legend');
+        if (forceTouchDeck) {
+          legend.innerHTML = `<div class="legend-row"><span>${t('touchHint')}</span></div>`;
+        } else if (gameState.mode === 'online') {
+          legend.innerHTML = `
+            <div class="legend-row">
+              <span>${t('onlineControls')}</span>
+              <span class="legend-keys">${t('keysOnline')}</span>
+            </div>`;
+        } else {
+          legend.innerHTML = `
+            <div class="legend-row">
+              <span>${t('p1Controls')}</span>
+              <span class="legend-keys">${t('keysP1')}</span>
+            </div>
+            ${gameState.mode === 'pvp' ? `
+            <div class="legend-row">
+              <span>${t('p2Controls')}</span>
+              <span class="legend-keys">${t('keysP2')}</span>
+            </div>` : ''}
+          `;
+        }
+
+        elDesktopHint.innerHTML = gameState.mode === 'pvp' ? t('hint2p') : gameState.mode === 'online' ? t('hintOnline') : t('hint1p');
+        hudCache.redJaw = -1;
+        updateScoreboardUI();
+        updateOnlineLobbyUI();
+      }
+
+      function updateScoreboardUI() {
+        const rJaw = Math.max(0, Math.round(redFighter.jawHealth));
+        const bJaw = Math.max(0, Math.round(blueFighter.jawHealth));
+        if (hudCache.redJaw !== rJaw) {
+          hudCache.redJaw = rJaw;
+          elRedJawBar.style.width = `${rJaw}%`;
+          elRedJawBar.parentElement.classList.toggle('danger', rJaw <= 35 && rJaw > 0);
+        }
+        if (hudCache.blueJaw !== bJaw) {
+          hudCache.blueJaw = bJaw;
+          elBlueJawBar.style.width = `${bJaw}%`;
+          elBlueJawBar.parentElement.classList.toggle('danger', bJaw <= 35 && bJaw > 0);
+        }
+        if (hudCache.round !== gameState.roundNumber) {
+          hudCache.round = gameState.roundNumber;
+          elRoundBadge.textContent = `${t('roundShort')}${gameState.roundNumber}`;
+        }
+        if (hudCache.redWins !== redFighter.roundsWon) {
+          hudCache.redWins = redFighter.roundsWon;
+          Array.from(elRedPips.children).forEach((pip, idx) => {
+            pip.className = idx < redFighter.roundsWon ? 'pip won-red' : 'pip';
+          });
+        }
+        if (hudCache.blueWins !== blueFighter.roundsWon) {
+          hudCache.blueWins = blueFighter.roundsWon;
+          Array.from(elBluePips.children).forEach((pip, idx) => {
+            pip.className = idx < blueFighter.roundsWon ? 'pip won-blue' : 'pip';
+          });
+        }
+
+        const nextBtn = document.getElementById('btn-next-round');
+        if (gameState.mode === 'online') {
+          if (!onlineState.roomCode) {
+            nextBtn.style.display = 'none';
+          } else {
+            nextBtn.style.display = 'inline-flex';
+            nextBtn.textContent = onlineState.rematchVoted ? t('rematchWaiting') : t('rematch');
+          }
+        } else {
+          nextBtn.style.display = 'inline-flex';
+          nextBtn.textContent = gameState.phase === 'matchEnd' ? t('rematch') : t('nextRound');
+        }
+      }
+
+      function updateControlLayout() {
+        const showPad = forceTouchDeck && gameState.phase !== 'menu';
+        elArcadeDeck.classList.toggle('visible', showPad);
+        document.getElementById('btn-touch-toggle').classList.toggle('active', forceTouchDeck);
+
+        const is2P = gameState.mode === 'pvp';
+        elArcadeDeck.classList.toggle('split-2p', is2P);
+        document.getElementById('pad-solo-punches').style.display = is2P ? 'none' : 'flex';
+        document.getElementById('p1-punches-inline').style.display = is2P ? 'flex' : 'none';
+        document.getElementById('pad-p2').style.display = is2P ? 'flex' : 'none';
+        elDesktopHint.style.display = forceTouchDeck ? 'none' : 'flex';
+
+        // Color solo touch punch buttons to match assigned online robot color
+        const isBlueSolo = gameState.mode === 'online' && onlineState.slot === 1;
+        document.querySelectorAll('#pad-solo-punches .arcade-punch-btn').forEach((btn) => {
+          btn.classList.toggle('blue', isBlueSolo);
+          btn.classList.toggle('red', !isBlueSolo);
+        });
+        document.getElementById('pad-p1').classList.toggle('p2-accent', isBlueSolo);
+        document.getElementById('pad-p1').classList.toggle('p1-accent', !isBlueSolo);
+      }
+
+      function showCallout(mainText, subText = '') {
+        elCallout.textContent = mainText;
+        elCallout.classList.toggle('visible', Boolean(mainText));
+        elCalloutSub.textContent = subText;
+        elCalloutSub.classList.toggle('visible', Boolean(subText));
+      }
+
+      function showPostRoundBar(show) {
+        elPostRoundBar.classList.toggle('visible', show);
+        updateScoreboardUI();
+      }
+
+      function startRound(roundNum) {
+        gameState.roundNumber = roundNum;
+        gameState.phase = 'intro';
+        gameState.phaseTimer = 1.15;
+        gameState.winnerId = -1;
+        resetFighterForRound(redFighter);
+        resetFighterForRound(blueFighter);
+        showPostRoundBar(false);
+        updateScoreboardUI();
+        updateControlLayout();
+        showCallout(`${t('round')} ${roundNum}`);
+        sound.playBell(1);
+      }
+
+      function startNewMatch() {
+        sound.ensureContext();
+        redFighter.roundsWon = 0;
+        blueFighter.roundsWon = 0;
+        elMenuModal.classList.add('hidden');
+        document.getElementById('btn-resume-fight').style.display = 'none';
+        startRound(1);
+      }
+
+      function setModeUI(newMode) {
+        if (gameState.mode === 'online' && newMode !== 'online' && onlineState.connected) {
+          sendOnlineMessage({ type: 'leaveRoom' });
+          onlineState.roomCode = null;
+          onlineState.waitingType = null;
+        }
+        gameState.mode = newMode;
+        document.querySelectorAll('#mode-selector .seg-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.mode === newMode);
+        });
+        document.getElementById('difficulty-group').style.display = newMode === 'cpu' ? 'flex' : 'none';
+        document.getElementById('online-panel').classList.toggle('visible', newMode === 'online');
+        document.getElementById('offline-cta-row').style.display = newMode === 'online' ? 'none' : 'flex';
+        if (newMode === 'online') {
+          connectWebSocket();
+        }
+        applyTranslations();
+        updateControlLayout();
+      }
+
+      // Menu Interactions
+      elLangSelect.addEventListener('change', (e) => {
+        currentLang = e.target.value;
+        applyTranslations();
+      });
+
+      document.getElementById('mode-selector').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-mode]');
+        if (!btn) return;
+        setModeUI(btn.dataset.mode);
+      });
+
+      document.getElementById('diff-selector').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-diff]');
+        if (!btn) return;
+        gameState.difficulty = btn.dataset.diff;
+        document.querySelectorAll('#diff-selector .seg-btn').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+
+      document.getElementById('btn-start-fight').addEventListener('click', startNewMatch);
+
+      document.getElementById('btn-quick-match').addEventListener('click', () => {
+        sound.ensureContext();
+        const name = document.getElementById('online-name').value.trim() || 'Fighter';
+        document.getElementById('online-error').textContent = '';
+        connectWebSocket(() => sendOnlineMessage({ type: 'quickMatch', name }));
+      });
+
+      document.getElementById('btn-create-room').addEventListener('click', () => {
+        sound.ensureContext();
+        const name = document.getElementById('online-name').value.trim() || 'Red Rocker';
+        document.getElementById('online-error').textContent = '';
+        connectWebSocket(() => sendOnlineMessage({ type: 'createRoom', name }));
+      });
+
+      document.getElementById('btn-join-room').addEventListener('click', () => {
+        sound.ensureContext();
+        const name = document.getElementById('online-name').value.trim() || 'Blue Bomber';
+        const code = document.getElementById('join-code-input').value.trim().toUpperCase();
+        document.getElementById('online-error').textContent = '';
+        connectWebSocket(() => sendOnlineMessage({ type: 'joinRoom', code, name }));
+      });
+
+      document.getElementById('btn-copy-link').addEventListener('click', (e) => {
+        if (!onlineState.roomCode) return;
+        const url = `${window.location.origin}${window.location.pathname}?room=${onlineState.roomCode}`;
+        navigator.clipboard?.writeText(url).catch(() => {});
+        const btn = e.currentTarget;
+        btn.textContent = t('copied');
+        setTimeout(() => (btn.textContent = t('copyLink')), 1800);
+      });
+
+      document.getElementById('btn-cancel-online').addEventListener('click', () => {
+        sendOnlineMessage({ type: 'leaveRoom' });
+        onlineState.waitingType = null;
+        onlineState.roomCode = null;
+        updateOnlineLobbyUI();
+      });
+
+      document.getElementById('btn-resume-fight').addEventListener('click', () => {
+        elMenuModal.classList.add('hidden');
+        updateControlLayout();
+      });
+
+      document.getElementById('btn-menu').addEventListener('click', () => {
+        const canResume = gameState.phase === 'fighting' || gameState.phase === 'intro';
+        document.getElementById('btn-resume-fight').style.display = canResume ? 'inline-flex' : 'none';
+        elMenuModal.classList.remove('hidden');
+        updateControlLayout();
+      });
+
+      document.getElementById('btn-next-round').addEventListener('click', () => {
+        sound.ensureContext();
+        if (gameState.mode === 'online') {
+          if (onlineState.roomCode && !onlineState.rematchVoted) {
+            sendOnlineMessage({ type: 'rematch' });
+            onlineState.rematchVoted = true;
+            updateScoreboardUI();
+          }
+          return;
+        }
+        if (gameState.phase === 'matchEnd') {
+          startNewMatch();
+        } else {
+          startRound(gameState.roundNumber + 1);
+        }
+      });
+
+      function resetAllJoysticks() {
+        fighters.forEach((f) => {
+          f.input.jx = 0;
+          f.input.jy = 0;
+        });
+        if (typeof joyElements !== 'undefined') {
+          joyElements.forEach((joy) => {
+            joy.pointerId = null;
+            joy.base.classList.remove('active');
+            joy.knob.style.transform = 'translate3d(0px, 0px, 0)';
+          });
+        }
+      }
+
+      document.getElementById('btn-back-menu').addEventListener('click', () => {
+        if (gameState.mode === 'online') {
+          sendOnlineMessage({ type: 'leaveRoom' });
+          onlineState.roomCode = null;
+          onlineState.waitingType = null;
+        }
+        resetAllJoysticks();
+        showPostRoundBar(false);
+        showCallout('');
+        gameState.phase = 'menu';
+        document.getElementById('btn-resume-fight').style.display = 'none';
+        elMenuModal.classList.remove('hidden');
+        updateOnlineLobbyUI();
+        updateControlLayout();
+      });
+
+      document.getElementById('btn-camera').addEventListener('click', () => {
+        gameState.camPreset = (gameState.camPreset + 1) % 3;
+        gameState.orbitYaw = 0;
+        gameState.orbitPitch = 0;
+        sendOnlineInputIfChanged();
+      });
+
+      document.getElementById('btn-touch-toggle').addEventListener('click', () => {
+        forceTouchDeck = !forceTouchDeck;
+        applyTranslations();
+        updateControlLayout();
+      });
+
+      document.getElementById('btn-sfx').addEventListener('click', (e) => {
+        sound.ensureContext();
+        sound.sfxEnabled = !sound.sfxEnabled;
+        e.currentTarget.classList.toggle('active', sound.sfxEnabled);
+      });
+
+      document.getElementById('btn-music').addEventListener('click', (e) => {
+        sound.ensureContext();
+        const active = sound.toggleMusic();
+        e.currentTarget.classList.toggle('active', active);
+      });
+
+      // Simple Keyboard Controls (WASD + Space/F/G, Arrows + Enter/K/L)
+      const KEY_MAP = {
+        KeyW: [0, 'up'],
+        KeyS: [0, 'down'],
+        KeyA: [0, 'left'],
+        KeyD: [0, 'right'],
+        Space: [0, 'punchAuto'],
+        KeyF: [0, 'punchL'],
+        KeyG: [0, 'punchR'],
+        ArrowUp: [1, 'up'],
+        ArrowDown: [1, 'down'],
+        ArrowLeft: [1, 'left'],
+        ArrowRight: [1, 'right'],
+        Enter: [1, 'punchAuto'],
+        KeyK: [1, 'punchL'],
+        KeyL: [1, 'punchR']
+      };
+
+      const joyElements = [
+        { base: document.getElementById('joy-p1'), knob: document.querySelector('#joy-p1 .joystick-knob'), pointerId: null },
+        { base: document.getElementById('joy-p2'), knob: document.querySelector('#joy-p2 .joystick-knob'), pointerId: null }
+      ];
+
+      function syncJoystickKnobFromKeyboard(playerIdx) {
+        const uiIdx = gameState.mode === 'online' ? 0 : playerIdx;
+        const joy = joyElements[uiIdx];
+        if (!joy || joy.pointerId !== null) return;
+        const f = fighters[playerIdx];
+        const kx = (f.input.right ? 1 : 0) - (f.input.left ? 1 : 0);
+        const ky = (f.input.down ? 1 : 0) - (f.input.up ? 1 : 0);
+        const len = Math.hypot(kx, ky);
+        const nx = len > 1 ? kx / len : kx;
+        const ny = len > 1 ? ky / len : ky;
+        const maxTravel = Math.max(22, (joy.base.clientWidth - joy.knob.clientWidth) * 0.5);
+        joy.knob.style.transform = `translate3d(${nx * maxTravel}px, ${ny * maxTravel}px, 0)`;
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'SELECT')) return;
+        const mapping = KEY_MAP[e.code];
+        if (!mapping) return;
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        sound.ensureContext();
+        const [rawIdx, action] = mapping;
+        let playerIdx = rawIdx;
+        if (gameState.mode === 'cpu') {
+          playerIdx = 0;
+        } else if (gameState.mode === 'online') {
+          playerIdx = onlineState.slot;
+        }
+        const target = fighters[playerIdx];
+        if (action === 'punchAuto') triggerAutoPunch(target);
+        else if (action === 'punchL') triggerPunch(target, 'L');
+        else if (action === 'punchR') triggerPunch(target, 'R');
+        else {
+          target.input[action] = true;
+          syncJoystickKnobFromKeyboard(playerIdx);
+          sendOnlineInputIfChanged();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const mapping = KEY_MAP[e.code];
+        if (!mapping) return;
+        const [rawIdx, action] = mapping;
+        if (action === 'punchAuto' || action === 'punchL' || action === 'punchR') return;
+        let playerIdx = rawIdx;
+        if (gameState.mode === 'cpu') playerIdx = 0;
+        else if (gameState.mode === 'online') playerIdx = onlineState.slot;
+        fighters[playerIdx].input[action] = false;
+        syncJoystickKnobFromKeyboard(playerIdx);
+        sendOnlineInputIfChanged();
+      });
+
+      // Virtual Analog Joystick Handlers (Touch + Mouse Pointer Capture)
+      joyElements.forEach((joy, uiIdx) => {
+        const updateFromPointer = (e) => {
+          const rect = joy.base.getBoundingClientRect();
+          const cx = rect.left + rect.width * 0.5;
+          const cy = rect.top + rect.height * 0.5;
+          const maxRadius = Math.max(20, (rect.width - joy.knob.offsetWidth) * 0.5);
+          let dx = e.clientX - cx;
+          let dy = e.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxRadius) {
+            dx = (dx / dist) * maxRadius;
+            dy = (dy / dist) * maxRadius;
+          }
+          joy.knob.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+
+          let nx = dx / maxRadius;
+          let ny = dy / maxRadius;
+          const normMag = Math.hypot(nx, ny);
+          if (normMag < 0.14) {
+            nx = 0;
+            ny = 0;
+          }
+          const playerIdx = gameState.mode === 'online' ? onlineState.slot : uiIdx;
+          fighters[playerIdx].input.jx = nx;
+          fighters[playerIdx].input.jy = ny;
+          sendOnlineInputIfChanged();
+        };
+
+        joy.base.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          sound.ensureContext();
+          joy.pointerId = e.pointerId;
+          joy.base.classList.add('active');
+          try { joy.base.setPointerCapture(e.pointerId); } catch {}
+          updateFromPointer(e);
+        });
+
+        joy.base.addEventListener('pointermove', (e) => {
+          if (joy.pointerId !== e.pointerId) return;
+          updateFromPointer(e);
+        });
+
+        const releaseJoy = (e) => {
+          if (joy.pointerId !== e.pointerId) return;
+          joy.pointerId = null;
+          joy.base.classList.remove('active');
+          joy.knob.style.transform = 'translate3d(0px, 0px, 0)';
+          const playerIdx = gameState.mode === 'online' ? onlineState.slot : uiIdx;
+          fighters[playerIdx].input.jx = 0;
+          fighters[playerIdx].input.jy = 0;
+          sendOnlineInputIfChanged();
+        };
+
+        joy.base.addEventListener('pointerup', releaseJoy);
+        joy.base.addEventListener('pointercancel', releaseJoy);
+      });
+
+      // Single POW! Punch Button Binding (Multi-Touch + Mouse)
+      const activePointers = new Map();
+      document.querySelectorAll('[data-action]').forEach((btn) => {
+        const rawIdx = Number(btn.dataset.player);
+        const action = btn.dataset.action;
+
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          sound.ensureContext();
+          try { btn.setPointerCapture(e.pointerId); } catch {}
+          const playerIdx = gameState.mode === 'online' ? onlineState.slot : rawIdx;
+          activePointers.set(e.pointerId, btn);
+          btn.classList.add('pressed');
+
+          const target = fighters[playerIdx];
+          if (action === 'punchAuto') triggerAutoPunch(target);
+          else if (action === 'punchL') triggerPunch(target, 'L');
+          else if (action === 'punchR') triggerPunch(target, 'R');
+        });
+
+        const release = (e) => {
+          const entryBtn = activePointers.get(e.pointerId);
+          if (!entryBtn) return;
+          entryBtn.classList.remove('pressed');
+          activePointers.delete(e.pointerId);
+        };
+
+        btn.addEventListener('pointerup', release);
+        btn.addEventListener('pointercancel', release);
+      });
+
+      // Drag-to-Orbit Camera on Canvas
+      let draggingCam = false;
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        draggingCam = true;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (!draggingCam) return;
+        const dx = e.clientX - lastPointerX;
+        const dy = e.clientY - lastPointerY;
+        lastPointerX = e.clientX;
+        lastPointerY = e.clientY;
+        gameState.orbitYaw = THREE.MathUtils.clamp(gameState.orbitYaw - dx * 0.005, -0.95, 0.95);
+        gameState.orbitPitch = THREE.MathUtils.clamp(gameState.orbitPitch + dy * 0.004, -0.35, 0.55);
+        sendOnlineInputIfChanged();
+      });
+      window.addEventListener('pointerup', () => {
+        draggingCam = false;
+      });
+
+      // =========================================================================
+      // 10. CAMERA CHOREOGRAPHY, RESIZE & ANIMATION LOOP
+      // =========================================================================
+      const _camDesired = new THREE.Vector3();
+      const _camLook = new THREE.Vector3();
+      const _midPoint = new THREE.Vector3();
+
+      function updateCamera(dt) {
+        const aspect = window.innerWidth / window.innerHeight;
+        const portraitBoost = aspect < 1 ? (1 - aspect) * 5.2 : 0;
+
+        _midPoint.addVectors(redFighter.pos, blueFighter.pos).multiplyScalar(0.5);
+        _midPoint.y = RING_SURFACE_Y + 1.25;
+
+        let baseDist = 8.4 + portraitBoost;
+        let baseHeight = 4.6 + portraitBoost * 0.65;
+        let baseYaw = 0;
+
+        if (gameState.camPreset === 1) {
+          baseDist = 6.2 + portraitBoost * 0.85;
+          baseHeight = 3.1 + portraitBoost * 0.5;
+          baseYaw = 0.25;
+        } else if (gameState.camPreset === 2) {
+          baseDist = 6.6 + portraitBoost * 0.9;
+          baseHeight = 7.4 + portraitBoost * 0.5;
+          baseYaw = 0;
+        }
+
+        if (gameState.phase === 'menu') {
+          baseYaw = Math.sin(performance.now() * 0.00035) * 0.55;
+        }
+
+        const totalYaw = baseYaw + gameState.orbitYaw;
+        const pitchOffset = gameState.orbitPitch * 3.2;
+
+        _camDesired.set(
+          _midPoint.x * 0.45 + Math.sin(totalYaw) * baseDist,
+          baseHeight + pitchOffset,
+          _midPoint.z * 0.45 + Math.cos(totalYaw) * baseDist
+        );
+
+        if (gameState.camShake > 0.002) {
+          gameState.camShake = THREE.MathUtils.damp(gameState.camShake, 0, 14, dt);
+          _camDesired.x += (Math.random() - 0.5) * gameState.camShake;
+          _camDesired.y += (Math.random() - 0.5) * gameState.camShake;
+        }
+
+        camera.position.x = THREE.MathUtils.damp(camera.position.x, _camDesired.x, 7, dt);
+        camera.position.y = THREE.MathUtils.damp(camera.position.y, _camDesired.y, 7, dt);
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, _camDesired.z, 7, dt);
+
+        _camLook.set(_midPoint.x * 0.55, RING_SURFACE_Y + 1.2, _midPoint.z * 0.55);
+        camera.lookAt(_camLook);
+      }
+
+      window.addEventListener('resize', () => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      });
+
+      // Check URL ?room=CODE invite parameter on startup
+      const urlParams = new URLSearchParams(window.location.search);
+      const inviteRoom = urlParams.get('room');
+      if (inviteRoom) {
+        document.getElementById('join-code-input').value = inviteRoom.toUpperCase().slice(0, 6);
+        setModeUI('online');
+      } else {
+        applyTranslations();
+        updateControlLayout();
+      }
+
+      if (!isSoftwareGl) {
+        renderer.compile(scene, camera);
+      }
+
+      const clock = new THREE.Clock();
+      let frameId = 0;
+
+      function afterDraw(cb) {
+        const gl = renderer.getContext();
+        const sync = gl.fenceSync ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
+        if (!sync) {
+          frameId = window.setTimeout(cb, 80);
+          return;
+        }
+        gl.flush();
+        const poll = () => {
+          const state = gl.getSyncParameter(sync, gl.SYNC_STATUS);
+          if (state === gl.UNSIGNALED) {
+            frameId = window.setTimeout(poll, 5);
+          } else {
+            gl.deleteSync(sync);
+            frameId = window.setTimeout(cb, 80);
+          }
+        };
+        frameId = window.setTimeout(poll, 5);
+      }
+
+      function clearAllInputsOnBlur() {
+        fighters.forEach((f) => {
+          f.input.up = false;
+          f.input.down = false;
+          f.input.left = false;
+          f.input.right = false;
+        });
+        resetAllJoysticks();
+        sendOnlineInputIfChanged();
+      }
+      window.addEventListener('blur', clearAllInputsOnBlur);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearAllInputsOnBlur();
+      });
+
+      function tick() {
+        let dt = Math.min(clock.getDelta(), 0.05);
+        const menuOpen = !elMenuModal.classList.contains('hidden');
+        const offlinePaused = gameState.mode !== 'online' && menuOpen && gameState.phase !== 'menu';
+
+        if (!offlinePaused) {
+          if (gameState.hitStop > 0) {
+            gameState.hitStop -= dt;
+            dt *= 0.15;
+          }
+
+          if (gameState.mode !== 'online' && gameState.phase === 'intro') {
+            gameState.phaseTimer -= dt;
+            if (gameState.phaseTimer <= 0) {
+              gameState.phase = 'fighting';
+              showCallout(t('fightCall'));
+              sound.playBell(2);
+              setTimeout(() => {
+                if (gameState.phase === 'fighting') showCallout('');
+              }, 850);
+            }
+          }
+
+          if (gameState.mode === 'cpu') {
+            updateCPU(blueFighter, redFighter, dt);
+          }
+
+          updateFighter(redFighter, blueFighter, dt);
+          updateFighter(blueFighter, redFighter, dt);
+          resolveRobotCollision();
+          updateRopes(dt);
+          updateSparks(dt);
+        }
+
+        updateCamera(dt);
+
+        renderer.render(scene, camera);
+
+        if (isSoftwareGl) {
+          afterDraw(tick);
+        } else {
+          frameId = requestAnimationFrame(tick);
+        }
+      }
+
+      tick();
+    </script>
+  </body>
+</html>
